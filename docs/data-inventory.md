@@ -13,7 +13,7 @@ future design. Anything marked **open** has no agreed answer yet.
 | Why | Read the printed label; the original filename and EXIF metadata are discarded before storage |
 | Retention | 30 days for an ordinary scan, 365 days when the scan has a safety flag (configurable) |
 | Who else sees it | The configured vision provider receives the prepared JPEG. Provider data terms are **open** |
-| Deletion | `retention` sweep in the worker, or `medverify-admin scan delete <id> --confirm` |
+| Deletion | `retention` sweep in the worker, `DELETE /v1/conversations/{id}`, or `medverify-admin scan delete <id> --confirm` |
 
 Raw uploads are never written to disk by the API process. Images are not logged,
 not used as metric labels, and not stored in the cost ledger.
@@ -25,8 +25,9 @@ not used as metric labels, and not stored in the cost ledger.
 | What | Scan status, extracted label, registry comparison, verdict, confidence band, reason codes, safety flags with their cited source |
 | Where | Postgres: `scans`, `scan_results`, `safety_flags`, `scan_images` (keys only after image deletion) |
 | Why | Show a result, explain it, and keep an auditable record of a flagged case |
-| Retention | Kept beyond image deletion. This is deliberate: a safety finding must remain reviewable. Whether an ordinary completed scan should expire is **open** |
+| Retention | Kept beyond image deletion. This is deliberate: a safety finding must remain reviewable. Whether an ordinary completed scan should expire is **open**. A conversation archived by the user is erased after `RETENTION_ARCHIVED_CONVERSATION_DAYS` (default 30) |
 | Deletion | Erasing a scan cascades to results, flags, conversations, deliveries, and idempotency rows |
+| Archive | `scans.archived_at` records the soft delete. The pack stays readable, and the side panel can list or restore it until the grace period ends |
 
 ## 3. Questions and answers
 
@@ -35,8 +36,8 @@ not used as metric labels, and not stored in the cost ledger.
 | What | The user's question, the grounded answer, cited source IDs, intent, language, verifier outcome |
 | Where | Postgres: `conversations`, `messages`, `assistant_tool_calls` |
 | Why | Keep the conversation coherent within a session; the API serves it back |
-| Retention | Conversation TTL (default 24h) sets `expires_at`; the retention sweep deletes expired conversations |
-| Deletion | Cascades when the scan is erased |
+| Retention | Conversation TTL (default 24h) sets `expires_at`; the retention sweep deletes expired conversations. The scan and its result stay listed after the transcript expires |
+| Deletion | Cascades when the scan is erased, whether by immediate delete or after the archive grace period |
 
 ## 4. Location
 

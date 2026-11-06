@@ -171,6 +171,9 @@ There are four binaries:
 | `GET` | `/v1/scans/{id}` | Current state and, when terminal, the result |
 | `POST` | `/v1/scans/{id}/questions` | Ask one grounded question about the scan |
 | `GET` | `/v1/scans/{id}/conversation` | Read the stored transcript |
+| `GET` | `/v1/conversations` | List active or archived pack conversations |
+| `PATCH` | `/v1/conversations/{id}` | Archive or restore a conversation |
+| `DELETE` | `/v1/conversations/{id}` | Erase a conversation immediately |
 | `GET` | `/healthz` | Process liveness; never checks dependencies |
 | `GET` | `/readyz` | Postgres and object storage readiness |
 | `GET` | `/metrics` | Prometheus text, labelled by route pattern |
@@ -236,8 +239,11 @@ needing OCR instead of pretending they were read.
   fallback model is tried only when the primary is unavailable — never when an
   image is simply unreadable.
 - Retention deletes ordinary scan images after the configured window, keeps
-  flagged cases longer, and removes conversations at expiry. Erasure deletes
-  objects first, then the scan row, so a failed delete leaves a retryable state.
+  flagged cases longer, removes transcripts at expiry, and erases archived
+  conversations after their grace period. Erasure deletes objects first, then
+  the scan row, so a failed delete leaves a retryable state. A conversation is a
+  scan; the web client lists packs in a side panel and can archive or delete
+  them without losing the result while the transcript is gone.
 - Rollback for a feature is a deploy: kill switches are read at startup, not
   flipped at runtime.
 

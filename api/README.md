@@ -117,8 +117,8 @@ upload. The same key with a different body returns `422`.
 
 | Scope | Grants |
 | --- | --- |
-| `scans:write` | `POST /v1/scans` |
-| `scans:read` | `GET /v1/scans/{id}`, `GET /v1/scans/{id}/conversation` |
+| `scans:write` | `POST /v1/scans`, `PATCH /v1/conversations/{id}`, `DELETE /v1/conversations/{id}` |
+| `scans:read` | `GET /v1/scans/{id}`, `GET /v1/scans/{id}/conversation`, `GET /v1/conversations` |
 | `questions:write` | `POST /v1/scans/{id}/questions` |
 
 A key without the scope for an endpoint gets `403 insufficient_scope`. A
@@ -225,7 +225,7 @@ Branch on `code`. `detail` is for humans and may be reworded.
 | `corrupt_image` | 400 | An image could not be decoded |
 | `unauthorized` | 401 | Missing or invalid key |
 | `insufficient_scope` | 403 | The key lacks the required scope |
-| `not_found` | 404 | No such scan for this client |
+| `not_found` | 404 | No such scan or conversation for this client |
 | `method_not_allowed` | 405 | Wrong method for the path |
 | `conflict` | 422 | Idempotency key reused with a different body |
 | `unsupported_format` | 415 | Not JPEG, PNG, or WebP |
@@ -293,6 +293,34 @@ advice, diagnosis, or personal dosing.
 ### `GET /v1/scans/{id}/conversation`
 
 The stored transcript. `Cache-Control: no-store` because it contains user text.
+An expired transcript returns `410`; the scan and its result remain readable, and
+a new question starts a fresh transcript.
+
+### `GET /v1/conversations`
+
+Lists the client's pack conversations, newest activity first. A conversation is
+a scan: its `id` is the scan ID, so the same ID works with the scan, question,
+and transcript endpoints. A pack stays listed after its transcript expires.
+
+Without a query parameter only active conversations are returned. Add
+`?archived=true` to list the archive instead. Each summary carries the title
+read from the pack, a short preview, status, verdict, language, timestamps, and
+the archive marker. The list contains user text and is served `no-store`.
+
+### `PATCH /v1/conversations/{id}`
+
+JSON body `{"archived": true}` moves a conversation to the archive.
+`{"archived": false}` restores it. Archiving is a recoverable soft delete: the
+pack remains readable and is erased by the retention sweep after
+`RETENTION_ARCHIVED_CONVERSATION_DAYS` (default 30).
+
+### `DELETE /v1/conversations/{id}`
+
+Erases a conversation immediately. Stored image objects are deleted first, then
+the scan row and its cascaded result, transcript, flags, deliveries, and
+idempotency rows. This cannot be undone; archive instead when the person may
+want the pack back. Returns `204` on success and `404` when the conversation is
+not the client's.
 
 ## Webhooks
 

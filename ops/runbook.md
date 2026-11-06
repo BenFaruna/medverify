@@ -68,9 +68,15 @@ hand after changing policy or after a worker outage:
 medverify-admin retention sweep
 ```
 
-It prints images deleted, conversations deleted, and failed deletes. A failed
-delete leaves the row in place so the next pass retries it. **Gap:** if the sweep
-stops running, nothing alerts.
+It prints images deleted, conversations deleted, archived conversations erased,
+and failed deletes. A failed delete leaves the row in place so the next pass
+retries it.
+
+A pack archived from the side panel is kept for
+`RETENTION_ARCHIVED_CONVERSATION_DAYS` (default 30) and then erased by the same
+sweep: objects first, then the scan row and its cascade. Raising the value gives
+people a longer undo window; lowering it erases more aggressively on the next
+pass. **Gap:** if the sweep stops running, nothing alerts.
 
 ## 6. Erasing a scan
 
