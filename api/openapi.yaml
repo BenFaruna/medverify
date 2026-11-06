@@ -427,6 +427,161 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /v1/conversations:
+    get:
+      operationId: listConversations
+      summary: List the caller's pack conversations
+      description: |
+        Returns one entry per pack, newest activity first. A pack is a
+        conversation: its `id` is the scan ID used by the result, question, and
+        transcript endpoints. The list is scoped to the authenticated client.
+
+        Archived conversations are hidden by default. Pass `archived=true` to
+        list the archive instead; an archived pack can be restored with PATCH.
+        Entries include the product name read from the pack and a preview of the
+        last question, so responses are never cached.
+      tags: [assistant]
+      security:
+        - ApiKeyAuth: []
+        - SessionCookie: []
+      parameters:
+        - name: archived
+          in: query
+          required: false
+          description: When true, list archived conversations instead of active ones.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: The caller's conversations.
+          headers:
+            Cache-Control:
+              description: Always `no-store`; the list can contain user text.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationList"
+        "400":
+          description: The `archived` filter is not a boolean.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InsufficientScope"
+        "429":
+          description: The key or calling address is over its rate limit.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /v1/conversations/{id}:
+    patch:
+      operationId: updateConversation
+      summary: Archive or restore a pack conversation
+      description: |
+        Archiving hides the conversation from the active list and schedules it
+        for deletion after the configured archive window (30 days by default).
+        It is reversible with `archived: false` until the background sweep
+        removes it. The ID is the scan ID returned with the pack.
+      tags: [assistant]
+      security:
+        - ApiKeyAuth: []
+        - SessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Scan UUID that identifies the conversation.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConversationUpdate"
+      responses:
+        "200":
+          description: The updated conversation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationSummary"
+        "400":
+          description: "The ID is not a UUID, or the body is not an archived boolean object."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InsufficientScope"
+        "404":
+          description: No conversation exists with this ID for this API client.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: The key or calling address is over its rate limit.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      operationId: deleteConversation
+      summary: Delete a pack conversation immediately
+      description: |
+        Erases the pack, its images, result, flags, transcript, and derived
+        records. This cannot be undone. Use PATCH to archive a conversation
+        when the person may want to restore it.
+      tags: [assistant]
+      security:
+        - ApiKeyAuth: []
+        - SessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Scan UUID that identifies the conversation.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: The conversation was erased.
+        "400":
+          description: The ID is not a UUID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InsufficientScope"
+        "404":
+          description: No conversation exists with this ID for this API client.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: The key or calling address is over its rate limit.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /v1/scans/{id}/conversation:
     get:
       operationId: getScanConversation
@@ -1515,6 +1670,59 @@ components:
         text:
           type: string
           description: The exact passage or record text the claim is checked against.
+    ConversationList:
+      type: object
+      required: [conversations]
+      properties:
+        conversations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConversationSummary"
+    ConversationSummary:
+      type: object
+      required: [id, title, status, language, archived, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The scan ID; a pack and its conversation share this identifier.
+        title:
+          type: string
+          description: The product name read from the pack, or an empty string.
+        preview:
+          type: string
+          description: The most recent message content, if any.
+        status:
+          type: string
+          enum: [queued, processing, completed, unreadable, failed]
+        verdict:
+          type: string
+          description: The stored verdict code, or an empty string before a verdict exists.
+        language:
+          type: string
+        archived:
+          type: boolean
+        archived_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        last_turn_at:
+          type: string
+          format: date-time
+          description: When the most recent transcript message was written.
+    ConversationUpdate:
+      type: object
+      required: [archived]
+      additionalProperties: false
+      properties:
+        archived:
+          type: boolean
+          description: True archives the conversation; false restores it.
     AssistantConversation:
       type: object
       required: [conversation_id, scan_id, language, expires_at, messages]

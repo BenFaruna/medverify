@@ -28,9 +28,11 @@ import (
 	"github.com/benfaruna/medverify/internal/platform/metrics"
 	"github.com/benfaruna/medverify/internal/platform/ratelimit"
 	"github.com/benfaruna/medverify/internal/rag"
+	"github.com/benfaruna/medverify/internal/retention"
 	"github.com/benfaruna/medverify/internal/scan"
 	"github.com/benfaruna/medverify/internal/storage"
 	"github.com/benfaruna/medverify/internal/vision"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -103,7 +105,7 @@ func run() error {
 		return err
 	}
 
-	assistantHandler, err := buildAssistant(cfg, pool, logger, scanService, jobs.NewLeafletEnqueuer(jobClient))
+	assistantHandler, err := buildAssistant(cfg, pool, store, logger, scanService, jobs.NewLeafletEnqueuer(jobClient))
 	if err != nil {
 		return err
 	}
@@ -194,7 +196,7 @@ func buildKeyStore(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) a
 	return auth.NewChainStore(stores...)
 }
 
-func buildAssistant(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger, scans assistant.ScanSource, fetches assistant.LeafletFetcher) (*assistant.HTTPHandler, error) {
+func buildAssistant(cfg config.Config, pool *pgxpool.Pool, objects storage.Store, logger *slog.Logger, scans assistant.ScanSource, fetches assistant.LeafletFetcher) (*assistant.HTTPHandler, error) {
 	prompts, err := assistant.LoadPrompts(assistant.PromptVersion)
 	if err != nil {
 		return nil, err
@@ -288,6 +290,16 @@ func buildAssistant(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger, 
 	if err != nil {
 		return nil, err
 	}
+	conversations, err := assistant.NewConversationService(assistant.ConversationServiceOptions{
+		Store: assistant.NewStore(pool),
+		// Deletion goes through the same erasure path as the retention sweep
+		// and the admin CLI: objects first, then the row and its cascades.
+		Eraser: scanEraser{sweeper: retention.NewSweeper(retention.NewStore(pool), objects, logger)},
+		Logger: logger,
+	})
+	if err != nil {
+		return nil, err
+	}
 	logger.Info("assistant configured",
 		slog.String("provider", cfg.Assistant.Provider),
 		slog.String("model", strongModel),
@@ -296,8 +308,21 @@ func buildAssistant(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger, 
 		slog.String("embeddings_model", embedder.Model()),
 	)
 	return assistant.NewHTTPHandler(assistant.HTTPOptions{
-		Service: service, Logger: logger, MaxBodyBytes: int64(cfg.Assistant.MaxQuestionBytes) + 512,
+		Service: service, Conversations: conversations, Logger: logger,
+		MaxBodyBytes: int64(cfg.Assistant.MaxQuestionBytes) + 512,
 	}), nil
+}
+
+// scanEraser adapts the retention sweeper to the assistant's deletion seam.
+// The sweeper has no tenant scope, so the conversation service checks ownership
+// before calling it.
+type scanEraser struct {
+	sweeper *retention.Sweeper
+}
+
+func (e scanEraser) Erase(ctx context.Context, scanID uuid.UUID) error {
+	_, err := e.sweeper.Erase(ctx, scanID)
+	return err
 }
 
 func newChatClient(cfg config.Config, model string) (llm.Client, error) {

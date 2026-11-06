@@ -3,9 +3,11 @@ package assistant
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -19,18 +21,21 @@ import (
 
 const defaultMaxQuestionBody = 8 << 10
 
-// HTTPHandler serves the per-scan question and transcript endpoints.
+// HTTPHandler serves the per-scan question and transcript endpoints, plus the
+// side-panel conversation list and archive/delete actions.
 type HTTPHandler struct {
-	service      *Service
-	logger       *slog.Logger
-	maxBodyBytes int64
+	service       *Service
+	conversations *ConversationService
+	logger        *slog.Logger
+	maxBodyBytes  int64
 }
 
 // HTTPOptions configures the endpoints.
 type HTTPOptions struct {
-	Service      *Service
-	Logger       *slog.Logger
-	MaxBodyBytes int64
+	Service       *Service
+	Conversations *ConversationService
+	Logger        *slog.Logger
+	MaxBodyBytes  int64
 }
 
 // NewHTTPHandler builds the assistant endpoints.
@@ -43,7 +48,10 @@ func NewHTTPHandler(opts HTTPOptions) *HTTPHandler {
 	if maxBody <= 0 {
 		maxBody = defaultMaxQuestionBody
 	}
-	return &HTTPHandler{service: opts.Service, logger: logger, maxBodyBytes: maxBody}
+	return &HTTPHandler{
+		service: opts.Service, conversations: opts.Conversations,
+		logger: logger, maxBodyBytes: maxBody,
+	}
 }
 
 type askRequest struct {
@@ -102,6 +110,117 @@ func (h *HTTPHandler) Conversation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, view)
+}
+
+// ListConversations handles GET /v1/conversations. The `archived` query
+// parameter selects the archived view; without it only active packs are listed.
+func (h *HTTPHandler) ListConversations(w http.ResponseWriter, r *http.Request) {
+	principal, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteProblem(w, r, httpx.NewProblem(http.StatusUnauthorized, httpx.CodeUnauthorized, "A valid X-API-Key header is required."))
+		return
+	}
+	archivedOnly, err := queryBool(r, "archived")
+	if err != nil {
+		httpx.WriteProblem(w, r, httpx.NewProblem(http.StatusBadRequest, httpx.CodeBadRequest, "The archived query parameter must be true or false."))
+		return
+	}
+	if h.conversations == nil {
+		h.writeConversationError(w, r, fmt.Errorf("assistant: conversation service is not configured"), "load")
+		return
+	}
+	view, err := h.conversations.List(r.Context(), principal.TenantKey(), archivedOnly)
+	if err != nil {
+		h.writeConversationError(w, r, err, "load")
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+// UpdateConversation handles PATCH /v1/conversations/{id}. Today the only
+// supported change is archived: true to move it to the archive, false to
+// restore it.
+func (h *HTTPHandler) UpdateConversation(w http.ResponseWriter, r *http.Request) {
+	scanID, ok := h.scanID(w, r)
+	if !ok {
+		return
+	}
+	principal, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteProblem(w, r, httpx.NewProblem(http.StatusUnauthorized, httpx.CodeUnauthorized, "A valid X-API-Key header is required."))
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, h.maxBodyBytes)
+	var body struct {
+		Archived *bool `json:"archived"`
+	}
+	decoder := json.NewDecoder(io.LimitReader(r.Body, h.maxBodyBytes))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil || body.Archived == nil {
+		httpx.WriteProblem(w, r, httpx.NewProblem(http.StatusBadRequest, httpx.CodeBadRequest, "The body must be JSON with an archived boolean."))
+		return
+	}
+	if h.conversations == nil {
+		h.writeConversationError(w, r, fmt.Errorf("assistant: conversation service is not configured"), "update")
+		return
+	}
+	conversation, err := h.conversations.Archive(r.Context(), scanID, principal.TenantKey(), *body.Archived)
+	if err != nil {
+		h.writeConversationError(w, r, err, "update")
+		return
+	}
+	writeJSON(w, http.StatusOK, conversation)
+}
+
+// DeleteConversation handles DELETE /v1/conversations/{id}. It erases the pack
+// and its images immediately; archiving is the recoverable path.
+func (h *HTTPHandler) DeleteConversation(w http.ResponseWriter, r *http.Request) {
+	scanID, ok := h.scanID(w, r)
+	if !ok {
+		return
+	}
+	principal, ok := auth.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteProblem(w, r, httpx.NewProblem(http.StatusUnauthorized, httpx.CodeUnauthorized, "A valid X-API-Key header is required."))
+		return
+	}
+	if h.conversations == nil {
+		h.writeConversationError(w, r, fmt.Errorf("assistant: conversation service is not configured"), "delete")
+		return
+	}
+	if err := h.conversations.Delete(r.Context(), scanID, principal.TenantKey()); err != nil {
+		h.writeConversationError(w, r, err, "delete")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func queryBool(r *http.Request, name string) (bool, error) {
+	raw := strings.TrimSpace(r.URL.Query().Get(name))
+	if raw == "" {
+		return false, nil
+	}
+	return strconv.ParseBool(raw)
+}
+
+func (h *HTTPHandler) writeConversationError(w http.ResponseWriter, r *http.Request, err error, action string) {
+	if errors.Is(err, ErrConversationNotFound) {
+		httpx.WriteProblem(w, r, httpx.NewProblem(http.StatusNotFound, httpx.CodeNotFound, "No conversation exists with this ID."))
+		return
+	}
+	detail := map[string]string{
+		"load":   "The conversations could not be loaded.",
+		"update": "The conversation could not be updated.",
+		"delete": "The conversation could not be deleted.",
+	}[action]
+	if detail == "" {
+		detail = "The conversation request could not be completed."
+	}
+	// Never log a product name, preview, or any transcript text.
+	h.logger.ErrorContext(r.Context(), "conversation request failed",
+		slog.String("action", action), slog.Any("err", err))
+	httpx.WriteProblem(w, r, httpx.NewProblem(http.StatusInternalServerError, httpx.CodeInternalError, detail))
 }
 
 func (h *HTTPHandler) scanID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {

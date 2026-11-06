@@ -184,6 +184,9 @@ func NewHandler(opts Options) http.Handler {
 			scanWrite := chain(auth.RequireScope(auth.ScopeScansWrite), auth.Quota(opts.Usage, auth.QuotaScans))
 			scanRead := chain(auth.RequireScope(auth.ScopeScansRead), auth.Quota(opts.Usage, auth.QuotaRequests))
 			questionWrite := chain(auth.RequireScope(auth.ScopeQuestionsWrite), auth.Quota(opts.Usage, auth.QuotaQuestions))
+			// Archive and delete change stored scans, so they need scans:write.
+			// They do not consume the scan quota: no new pack was uploaded.
+			conversationWrite := chain(auth.RequireScope(auth.ScopeScansWrite), auth.Quota(opts.Usage, auth.QuotaRequests))
 
 			r.Group(func(r chi.Router) {
 				r.Use(scanWrite)
@@ -201,6 +204,12 @@ func NewHandler(opts Options) http.Handler {
 				r.Group(func(r chi.Router) {
 					r.Use(scanRead)
 					r.Get("/scans/{id}/conversation", opts.Assistant.Conversation)
+					r.Get("/conversations", opts.Assistant.ListConversations)
+				})
+				r.Group(func(r chi.Router) {
+					r.Use(conversationWrite)
+					r.Patch("/conversations/{id}", opts.Assistant.UpdateConversation)
+					r.Delete("/conversations/{id}", opts.Assistant.DeleteConversation)
 				})
 			}
 		})
@@ -293,6 +302,10 @@ func routePattern(r *http.Request) string {
 	switch {
 	case path == "/v1/scans":
 		return "/v1/scans"
+	case path == "/v1/conversations":
+		return "/v1/conversations"
+	case strings.HasPrefix(path, "/v1/conversations/"):
+		return "/v1/conversations/{id}"
 	case path == "/metrics":
 		return "/metrics"
 	case strings.HasPrefix(path, "/v1/scans/") && strings.HasSuffix(path, "/questions"):
