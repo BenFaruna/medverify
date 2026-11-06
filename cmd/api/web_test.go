@@ -34,6 +34,11 @@ func TestWebClientServesTheAppAtRoot(t *testing.T) {
 	assert.Contains(t, body, "not medical advice")
 	assert.Contains(t, body, `href="assets/styles.css"`)
 	assert.Contains(t, body, `src="assets/app.js"`)
+	// The side panel is server-rendered markup, so a missing element fails here
+	// instead of leaving a signed-in page without conversation controls.
+	assert.Contains(t, body, `id="conversations-panel"`)
+	assert.Contains(t, body, `id="conversation-list"`)
+	assert.Contains(t, body, `id="new-conversation"`)
 }
 
 func TestWebClientServesAssets(t *testing.T) {
