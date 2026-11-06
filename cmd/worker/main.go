@@ -65,7 +65,8 @@ func runRetentionSweeper(ctx context.Context, sweeper *retention.Sweeper, option
 			}
 			logger.InfoContext(ctx, "retention sweep complete",
 				slog.Int("images_deleted", report.ImagesDeleted),
-				slog.Int("conversations_deleted", report.ConversationsDeleted))
+				slog.Int("conversations_deleted", report.ConversationsDeleted),
+				slog.Int("archived_deleted", report.ArchivedDeleted))
 		}
 	}
 }
@@ -236,9 +237,10 @@ func run() error {
 	if cfg.Retention.Enabled && cfg.Retention.SweepInterval > 0 {
 		sweeper := retention.NewSweeper(retention.NewStore(pool), objects, logger)
 		go runRetentionSweeper(ctx, sweeper, retention.Options{
-			ImageRetention:        time.Duration(cfg.Retention.ImageDays) * 24 * time.Hour,
-			FlaggedImageRetention: time.Duration(cfg.Retention.FlaggedImageDays) * 24 * time.Hour,
-			BatchSize:             cfg.Retention.BatchSize,
+			ImageRetention:                time.Duration(cfg.Retention.ImageDays) * 24 * time.Hour,
+			FlaggedImageRetention:         time.Duration(cfg.Retention.FlaggedImageDays) * 24 * time.Hour,
+			ArchivedConversationRetention: time.Duration(cfg.Retention.ArchivedConversationDays) * 24 * time.Hour,
+			BatchSize:                     cfg.Retention.BatchSize,
 		}, cfg.Retention.SweepInterval, logger)
 	}
 

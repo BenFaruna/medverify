@@ -43,6 +43,9 @@ type Options struct {
 	ImageRetention time.Duration
 	// FlaggedImageRetention is the longer window for a scan with safety flags.
 	FlaggedImageRetention time.Duration
+	// ArchivedConversationRetention is how long an archived pack is kept before
+	// its scan and derived rows are erased.
+	ArchivedConversationRetention time.Duration
 	// BatchSize bounds one query. Zero selects a safe default.
 	BatchSize int
 }
@@ -51,6 +54,7 @@ type Options struct {
 type Report struct {
 	ImagesDeleted        int
 	ConversationsDeleted int
+	ArchivedDeleted      int
 	FailedDeletes        int
 }
 
@@ -73,8 +77,9 @@ func NewSweeper(store *Store, objects storage.Store, logger *slog.Logger) *Sweep
 // when any object could not be deleted, but it keeps going: one unreachable key
 // must not block every other user's retention.
 func (s *Sweeper) Sweep(ctx context.Context, options Options, now time.Time) (Report, error) {
-	if options.ImageRetention <= 0 || options.FlaggedImageRetention <= 0 {
-		return Report{}, fmt.Errorf("retention: image retention windows must be positive")
+	if options.ImageRetention <= 0 || options.FlaggedImageRetention <= 0 ||
+		options.ArchivedConversationRetention <= 0 {
+		return Report{}, fmt.Errorf("retention: image and archive retention windows must be positive")
 	}
 	if options.FlaggedImageRetention < options.ImageRetention {
 		return Report{}, fmt.Errorf("retention: flagged window must not be shorter than the ordinary window")
@@ -122,6 +127,41 @@ func (s *Sweeper) Sweep(ctx context.Context, options Options, now time.Time) (Re
 		return report, fmt.Errorf("retention: delete expired conversations: %w", err)
 	}
 	report.ConversationsDeleted = int(deleted)
+
+	// An archived conversation is a deletion request with a grace period. The
+	// whole scan is erased once the window passes; the same object-first
+	// order as a manual erasure keeps a failed delete retryable.
+	cutoff := now.Add(-options.ArchivedConversationRetention)
+	for {
+		scanIDs, err := s.store.queries.ListArchivedScansBefore(ctx, dbgen.ListArchivedScansBeforeParams{
+			Cutoff: &cutoff,
+			Batch:  int32(batch),
+		})
+		if err != nil {
+			return report, fmt.Errorf("retention: list archived conversations: %w", err)
+		}
+		deletedThisPass := 0
+		for _, scanID := range scanIDs {
+			if _, err := s.Erase(ctx, scanID); err != nil {
+				if errors.Is(err, ErrScanNotFound) {
+					continue
+				}
+				report.FailedDeletes++
+				failures = append(failures, fmt.Errorf("erase archived conversation %s: %w", scanID, err))
+				s.logger.WarnContext(ctx, "could not erase archived conversation",
+					slog.String("scan_id", scanID.String()), slog.Any("err", err))
+				continue
+			}
+			report.ArchivedDeleted++
+			deletedThisPass++
+		}
+		// Stop at the last short page, or when a page made no progress. Without
+		// the second guard, a persistently failing object delete would return
+		// the same rows forever.
+		if len(scanIDs) < batch || deletedThisPass == 0 {
+			break
+		}
+	}
 
 	if len(failures) > 0 {
 		return report, fmt.Errorf("retention: %d deletes failed: %w", len(failures), errors.Join(failures...))

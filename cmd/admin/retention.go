@@ -39,9 +39,10 @@ func newSweeper(ctx context.Context, cfg config.Config) (*retention.Sweeper, fun
 
 func retentionOptions(cfg config.Config) retention.Options {
 	return retention.Options{
-		ImageRetention:        time.Duration(cfg.Retention.ImageDays) * 24 * time.Hour,
-		FlaggedImageRetention: time.Duration(cfg.Retention.FlaggedImageDays) * 24 * time.Hour,
-		BatchSize:             cfg.Retention.BatchSize,
+		ImageRetention:                time.Duration(cfg.Retention.ImageDays) * 24 * time.Hour,
+		FlaggedImageRetention:         time.Duration(cfg.Retention.FlaggedImageDays) * 24 * time.Hour,
+		ArchivedConversationRetention: time.Duration(cfg.Retention.ArchivedConversationDays) * 24 * time.Hour,
+		BatchSize:                     cfg.Retention.BatchSize,
 	}
 }
 
@@ -58,8 +59,8 @@ func retentionCommand(ctx context.Context, cfg config.Config, args []string) err
 
 	report, sweepErr := sweeper.Sweep(ctx, retentionOptions(cfg), time.Now())
 	_, _ = fmt.Fprintf(os.Stdout,
-		"deleted %d images and %d expired conversations; %d deletes failed\n",
-		report.ImagesDeleted, report.ConversationsDeleted, report.FailedDeletes)
+		"deleted %d images, %d expired conversations, and %d archived conversations; %d deletes failed\n",
+		report.ImagesDeleted, report.ConversationsDeleted, report.ArchivedDeleted, report.FailedDeletes)
 	return sweepErr
 }
 
