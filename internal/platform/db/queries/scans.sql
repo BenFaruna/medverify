@@ -18,6 +18,14 @@ RETURNING *;
 -- name: GetScan :one
 SELECT * FROM scans WHERE id = @id;
 
+-- name: SetScanArchived :execrows
+-- Archiving is tenant-scoped in the WHERE clause so a guessed scan id cannot
+-- archive another client's conversation. It never deletes data; the retention
+-- sweep does that after the archive window.
+UPDATE scans
+SET archived_at = CASE WHEN @archived::boolean THEN now() ELSE NULL END
+WHERE id = @scan_id AND client_key = @client_key;
+
 -- name: ClaimScan :execrows
 -- The guarded update is the state machine: only a queued row moves to
 -- processing, so two workers cannot process the same scan.

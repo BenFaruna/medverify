@@ -159,6 +159,7 @@ type Scan struct {
 	CompletedAt  *time.Time  `json:"completed_at"`
 	ApiClientID  pgtype.Int8 `json:"api_client_id"`
 	Sandbox      bool        `json:"sandbox"`
+	ArchivedAt   *time.Time  `json:"archived_at"`
 }
 
 type ScanImage struct {

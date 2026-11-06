@@ -1,7 +1,8 @@
--- Queries for phase 12 data retention and erasure. Retention never deletes the
--- scan row itself: the result, flags, and audit trail stay, while the images
--- (the personal data) go. Flagged scans keep their images for a longer review
--- window, which is the documented exception path.
+-- Queries for phase 12 data retention and erasure. An ordinary sweep never
+-- deletes the scan row: the result, flags, and audit trail stay, while the
+-- images (the personal data) go. Flagged scans keep their images for a longer
+-- review window. An archived conversation is the exception: its owner asked for
+-- deletion, so the sweep erases the whole row after the archive window.
 
 -- name: ListRetentionImages :many
 SELECT si.id, si.storage_key, si.scan_id
@@ -21,3 +22,9 @@ SELECT storage_key FROM scan_images WHERE scan_id = @scan_id;
 
 -- name: DeleteScanByID :execrows
 DELETE FROM scans WHERE id = @scan_id;
+
+-- name: ListArchivedScansBefore :many
+SELECT id FROM scans
+WHERE archived_at IS NOT NULL AND archived_at < @cutoff
+ORDER BY archived_at
+LIMIT @batch::integer;

@@ -33,6 +33,38 @@ func (q *Queries) DeleteScanImageByID(ctx context.Context, id int64) error {
 	return err
 }
 
+const listArchivedScansBefore = `-- name: ListArchivedScansBefore :many
+SELECT id FROM scans
+WHERE archived_at IS NOT NULL AND archived_at < $1
+ORDER BY archived_at
+LIMIT $2::integer
+`
+
+type ListArchivedScansBeforeParams struct {
+	Cutoff *time.Time `json:"cutoff"`
+	Batch  int32      `json:"batch"`
+}
+
+func (q *Queries) ListArchivedScansBefore(ctx context.Context, arg ListArchivedScansBeforeParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listArchivedScansBefore, arg.Cutoff, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRetentionImages = `-- name: ListRetentionImages :many
 
 SELECT si.id, si.storage_key, si.scan_id
@@ -57,10 +89,11 @@ type ListRetentionImagesRow struct {
 	ScanID     uuid.UUID `json:"scan_id"`
 }
 
-// Queries for phase 12 data retention and erasure. Retention never deletes the
-// scan row itself: the result, flags, and audit trail stay, while the images
-// (the personal data) go. Flagged scans keep their images for a longer review
-// window, which is the documented exception path.
+// Queries for phase 12 data retention and erasure. An ordinary sweep never
+// deletes the scan row: the result, flags, and audit trail stay, while the
+// images (the personal data) go. Flagged scans keep their images for a longer
+// review window. An archived conversation is the exception: its owner asked for
+// deletion, so the sweep erases the whole row after the archive window.
 func (q *Queries) ListRetentionImages(ctx context.Context, arg ListRetentionImagesParams) ([]ListRetentionImagesRow, error) {
 	rows, err := q.db.Query(ctx, listRetentionImages, arg.FlaggedCutoff, arg.PlainCutoff, arg.Batch)
 	if err != nil {

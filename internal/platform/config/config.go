@@ -113,6 +113,10 @@ type Retention struct {
 	// FlaggedImageDays is the longer window for scans with safety flags. It
 	// must be at least ImageDays.
 	FlaggedImageDays int
+	// ArchivedConversationDays is how long an archived pack is kept before the
+	// sweep erases it. Archiving is a request to delete, so this window is the
+	// grace period for restoring it.
+	ArchivedConversationDays int
 	// BatchSize bounds one query and one pass's memory use.
 	BatchSize int
 }
@@ -438,11 +442,12 @@ func LoadFrom(environ []string) (Config, error) {
 			Assistant: l.boolean("FEATURE_ASSISTANT_ENABLED", true),
 		},
 		Retention: Retention{
-			Enabled:          l.boolean("RETENTION_ENABLED", true),
-			SweepInterval:    l.duration("RETENTION_SWEEP_INTERVAL", 6*time.Hour),
-			ImageDays:        l.positiveInt("RETENTION_IMAGE_DAYS", 30),
-			FlaggedImageDays: l.positiveInt("RETENTION_FLAGGED_IMAGE_DAYS", 365),
-			BatchSize:        l.positiveInt("RETENTION_BATCH_SIZE", 500),
+			Enabled:                  l.boolean("RETENTION_ENABLED", true),
+			SweepInterval:            l.duration("RETENTION_SWEEP_INTERVAL", 6*time.Hour),
+			ImageDays:                l.positiveInt("RETENTION_IMAGE_DAYS", 30),
+			FlaggedImageDays:         l.positiveInt("RETENTION_FLAGGED_IMAGE_DAYS", 365),
+			ArchivedConversationDays: l.positiveInt("RETENTION_ARCHIVED_CONVERSATION_DAYS", 30),
+			BatchSize:                l.positiveInt("RETENTION_BATCH_SIZE", 500),
 		},
 		Assistant: Assistant{
 			Provider:         l.oneOf("ASSISTANT_LLM_PROVIDER", "fake", "fake", "claude", "openai"),

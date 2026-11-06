@@ -33,7 +33,7 @@ const createScan = `-- name: CreateScan :one
 
 INSERT INTO scans (id, client_key, api_client_id, language, location_cell, sandbox)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, client_key, status, language, location_cell, created_at, updated_at, completed_at, api_client_id, sandbox
+RETURNING id, client_key, status, language, location_cell, created_at, updated_at, completed_at, api_client_id, sandbox, archived_at
 `
 
 type CreateScanParams struct {
@@ -68,6 +68,7 @@ func (q *Queries) CreateScan(ctx context.Context, arg CreateScanParams) (Scan, e
 		&i.CompletedAt,
 		&i.ApiClientID,
 		&i.Sandbox,
+		&i.ArchivedAt,
 	)
 	return i, err
 }
@@ -119,7 +120,7 @@ func (q *Queries) GetIdempotencyKey(ctx context.Context, arg GetIdempotencyKeyPa
 }
 
 const getScan = `-- name: GetScan :one
-SELECT id, client_key, status, language, location_cell, created_at, updated_at, completed_at, api_client_id, sandbox FROM scans WHERE id = $1
+SELECT id, client_key, status, language, location_cell, created_at, updated_at, completed_at, api_client_id, sandbox, archived_at FROM scans WHERE id = $1
 `
 
 func (q *Queries) GetScan(ctx context.Context, id uuid.UUID) (Scan, error) {
@@ -136,6 +137,7 @@ func (q *Queries) GetScan(ctx context.Context, id uuid.UUID) (Scan, error) {
 		&i.CompletedAt,
 		&i.ApiClientID,
 		&i.Sandbox,
+		&i.ArchivedAt,
 	)
 	return i, err
 }
@@ -342,6 +344,29 @@ WHERE id = $1 AND status = 'failed'
 // transition that lets the retry claim the scan again.
 func (q *Queries) RequeueFailedScan(ctx context.Context, id uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, requeueFailedScan, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setScanArchived = `-- name: SetScanArchived :execrows
+UPDATE scans
+SET archived_at = CASE WHEN $1::boolean THEN now() ELSE NULL END
+WHERE id = $2 AND client_key = $3
+`
+
+type SetScanArchivedParams struct {
+	Archived  bool      `json:"archived"`
+	ScanID    uuid.UUID `json:"scan_id"`
+	ClientKey string    `json:"client_key"`
+}
+
+// Archiving is tenant-scoped in the WHERE clause so a guessed scan id cannot
+// archive another client's conversation. It never deletes data; the retention
+// sweep does that after the archive window.
+func (q *Queries) SetScanArchived(ctx context.Context, arg SetScanArchivedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setScanArchived, arg.Archived, arg.ScanID, arg.ClientKey)
 	if err != nil {
 		return 0, err
 	}

@@ -103,6 +103,66 @@ func (q *Queries) GetConversationByScan(ctx context.Context, scanID uuid.UUID) (
 	return i, err
 }
 
+const getConversationSummary = `-- name: GetConversationSummary :one
+SELECT
+  s.id AS scan_id,
+  s.status,
+  COALESCE(s.language, 'en') AS language,
+  s.archived_at,
+  s.created_at,
+  COALESCE(s.completed_at, s.updated_at) AS updated_at,
+  r.extracted,
+  COALESCE(r.verdict_code, '') AS verdict_code,
+  COALESCE(last_message.content, '') AS preview,
+  COALESCE(last_message.created_at, s.created_at) AS last_turn_at
+FROM scans s
+LEFT JOIN scan_results r ON r.scan_id = s.id
+LEFT JOIN LATERAL (
+  SELECT m.content, m.created_at
+  FROM messages m
+  WHERE m.scan_id = s.id
+  ORDER BY m.created_at DESC, m.id DESC
+  LIMIT 1
+) AS last_message ON true
+WHERE s.client_key = $1 AND s.id = $2
+`
+
+type GetConversationSummaryParams struct {
+	ClientKey string    `json:"client_key"`
+	ScanID    uuid.UUID `json:"scan_id"`
+}
+
+type GetConversationSummaryRow struct {
+	ScanID      uuid.UUID  `json:"scan_id"`
+	Status      string     `json:"status"`
+	Language    string     `json:"language"`
+	ArchivedAt  *time.Time `json:"archived_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	Extracted   []byte     `json:"extracted"`
+	VerdictCode string     `json:"verdict_code"`
+	Preview     string     `json:"preview"`
+	LastTurnAt  time.Time  `json:"last_turn_at"`
+}
+
+func (q *Queries) GetConversationSummary(ctx context.Context, arg GetConversationSummaryParams) (GetConversationSummaryRow, error) {
+	row := q.db.QueryRow(ctx, getConversationSummary, arg.ClientKey, arg.ScanID)
+	var i GetConversationSummaryRow
+	err := row.Scan(
+		&i.ScanID,
+		&i.Status,
+		&i.Language,
+		&i.ArchivedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Extracted,
+		&i.VerdictCode,
+		&i.Preview,
+		&i.LastTurnAt,
+	)
+	return i, err
+}
+
 const insertAssistantToolCall = `-- name: InsertAssistantToolCall :exec
 INSERT INTO assistant_tool_calls (
   conversation_id, scan_id, turn, tool_name, arguments, outcome, source_ids,
@@ -195,6 +255,90 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (M
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const listConversations = `-- name: ListConversations :many
+SELECT
+  s.id AS scan_id,
+  s.status,
+  COALESCE(s.language, 'en') AS language,
+  s.archived_at,
+  s.created_at,
+  COALESCE(s.completed_at, s.updated_at) AS updated_at,
+  r.extracted,
+  COALESCE(r.verdict_code, '') AS verdict_code,
+  COALESCE(last_message.content, '') AS preview,
+  COALESCE(last_message.created_at, s.created_at) AS last_turn_at
+FROM scans s
+LEFT JOIN scan_results r ON r.scan_id = s.id
+LEFT JOIN LATERAL (
+  SELECT m.content, m.created_at
+  FROM messages m
+  WHERE m.scan_id = s.id
+  ORDER BY m.created_at DESC, m.id DESC
+  LIMIT 1
+) AS last_message ON true
+WHERE s.client_key = $1
+  AND CASE
+    WHEN $2::boolean THEN s.archived_at IS NOT NULL
+    ELSE s.archived_at IS NULL
+  END
+ORDER BY COALESCE(last_message.created_at, s.completed_at, s.created_at) DESC
+LIMIT $3::integer
+`
+
+type ListConversationsParams struct {
+	ClientKey    string `json:"client_key"`
+	ArchivedOnly bool   `json:"archived_only"`
+	RowLimit     int32  `json:"row_limit"`
+}
+
+type ListConversationsRow struct {
+	ScanID      uuid.UUID  `json:"scan_id"`
+	Status      string     `json:"status"`
+	Language    string     `json:"language"`
+	ArchivedAt  *time.Time `json:"archived_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	Extracted   []byte     `json:"extracted"`
+	VerdictCode string     `json:"verdict_code"`
+	Preview     string     `json:"preview"`
+	LastTurnAt  time.Time  `json:"last_turn_at"`
+}
+
+// A conversation is a pack: one scan has at most one assistant transcript.
+// The list is scan-centric so a pack still appears after its transcript TTL
+// has passed. Title and preview come from stored data only; nothing here calls
+// a model.
+func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsParams) ([]ListConversationsRow, error) {
+	rows, err := q.db.Query(ctx, listConversations, arg.ClientKey, arg.ArchivedOnly, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListConversationsRow{}
+	for rows.Next() {
+		var i ListConversationsRow
+		if err := rows.Scan(
+			&i.ScanID,
+			&i.Status,
+			&i.Language,
+			&i.ArchivedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Extracted,
+			&i.VerdictCode,
+			&i.Preview,
+			&i.LastTurnAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listMessages = `-- name: ListMessages :many
