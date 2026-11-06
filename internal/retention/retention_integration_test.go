@@ -174,8 +174,8 @@ func TestSweepErasesArchivedConversationsAfterTheWindow(t *testing.T) {
 	assertConversationGone(t, fixture.pool, conversation)
 	assert.NotContains(t, fixture.objects.Objects, "archived-expired.jpg")
 
-	assertScanExists(t, fixture.pool, recent,
-		"an archived conversation inside the grace window stays restorable")
+	// An archived conversation inside the grace window stays restorable.
+	assertScanExists(t, fixture.pool, recent)
 	assert.Contains(t, fixture.objects.Objects, "archived-recent.jpg")
 }
 
