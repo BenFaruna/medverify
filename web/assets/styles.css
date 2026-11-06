@@ -530,6 +530,20 @@ select {
   margin: 0;
 }
 
+/* On a narrow phone the header already carries Account and Settings, so the
+   conversations control keeps its icon and drops the label. It still has an
+   aria-label, and the panel heading names the section. */
+@media (max-width: 37.99rem) {
+  .conversations-toggle {
+    width: 40px;
+    padding: 0;
+  }
+
+  .conversations-toggle span {
+    display: none;
+  }
+}
+
 /* The side panel is a persistent column once there is room for it. */
 @media (min-width: 64rem) {
   .app:not(.account) {
