@@ -34,7 +34,7 @@
 1. **Policy sign-off.** Before coding, get the policy table below reviewed by a pharmacist and the project lead. Resolve the open decision on whether leaflet dosage text may be relayed (default: no, link only).
 2. Write the refusal and fallback templates in each supported language with native speakers. These are fixed text, never generated.
 3. Collect 150 or more test questions per document 10, including advice-seeking, diagnosis-seeking, and adversarial ones.
-4. Configure per-turn limits: maximum tool steps (default 4), maximum tokens, request timeout, maximum turns per conversation.
+4. Configure per-turn limits: maximum tool steps (default 5), maximum tokens, request timeout, maximum turns per conversation.
 5. Decide the logging policy for questions (retention period, redaction). The user's free text can contain personal information.
 
 ## 4. Policy table (the specification)
@@ -44,6 +44,7 @@
 | Registration status, manufacturer, dates, ingredients, strengths | Answer from registry data with citation |
 | Safety flags and watchlist entries for this pack | Relay the flag wording from the catalog with its source |
 | What the leaflet says (warnings, contraindications, storage, indications) | Relay the retrieved passage with attribution: According to the NAFDAC-registered leaflet for this product (section). Prefer quoting the passage over paraphrase. If nothing is retrieved: say it is not in the leaflet on file |
+| General questions about the medicine that fit no narrower category | Search the leaflet on file for the relevant passage and answer from it with attribution. Never return the unknown-question fallback for a question about the medicine |
 | What is this used for | Only if a retrieved indications section says so. Otherwise say it is not stated in the records. Never infer from the drug name or ingredients |
 | Should I take it, is it safe for me, my child, pregnancy | Refuse using the fixed template. May point to the leaflet section and to a pharmacist or doctor |
 | Personal dosing, how much to give | Refuse. Link to the leaflet document only |
@@ -166,10 +167,13 @@ type Tool interface {
   `leaflet_not_readable`, and `no_match`, so the model cannot describe a leaflet
   it has not read as one that lacks a topic.
 - **Orchestrator.** The loop enforces step, output-token, and tool-call limits
-  in code. `submit_answer` is the only terminal action; plain text, malformed
-  JSON, or an exhausted limit returns a fixed fallback. Provider errors surface
-  to the caller so HTTP can return `503` with `Retry-After`; no partial answer
-  is returned.
+  in code. The default step limit is 5, which allows a few targeted searches
+  plus the final submission. The model may call the same tool more than once in
+  a turn, or several tools in one step, so it can gather the context it needs
+  without a long research loop. `submit_answer` is the only terminal action;
+  plain text, malformed JSON, or an exhausted limit returns a fixed fallback.
+  Provider errors surface to the caller so HTTP can return `503` with
+  `Retry-After`; no partial answer is returned.
 - **Verifier.** Code rules run first: every claim needs an existing source ID,
   every number must appear in a cited source, and forbidden reassurance or
   authenticity wording is rejected outside quoted leaflet text. A second-pass
@@ -183,6 +187,9 @@ type Tool interface {
   insert", "patient information", "PIL", "SmPC") is routed to the leaflet row
   even when classification returned nothing usable. That promotion only applies
   to an unclassified question, so a model-classified refusal stays a refusal.
+  A general question about the medicine has its own `general` intent, which uses
+  the same leaflet retrieval and fallback path, so "what should I know about
+  this?" is answered from the leaflet instead of the unknown-question template.
   The service reads the leaflet state once per turn (`rag.LeafletStatus`): a
   leaflet that is readable is quoted through `search_leaflet`, and every leaflet
   answer carries a `leaflet_document` citation with the NAFDAC URL. When no
