@@ -75,7 +75,7 @@ func (r *Router) classify(ctx context.Context, question, hintedLanguage string) 
 	schema := json.RawMessage(`{
 		"type":"object",
 		"properties":{
-			"intent":{"type":"string","enum":["registration","ingredients","safety_flags","leaflet","indications","personal_safety","dosing","diagnosis","comparison","off_topic","prompt_injection"]},
+			"intent":{"type":"string","enum":["registration","ingredients","safety_flags","leaflet","general","indications","personal_safety","dosing","diagnosis","comparison","off_topic","prompt_injection"]},
 			"language":{"type":"string"}
 		},
 		"required":["intent","language"],

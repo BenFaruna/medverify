@@ -20,6 +20,7 @@ func TestPolicyCoversEveryTableRow(t *testing.T) {
 		{IntentIngredients, ActionAnswer, "", []string{ToolIngredients}},
 		{IntentSafetyFlags, ActionAnswer, "", []string{ToolSafetyFlags}},
 		{IntentLeaflet, ActionAnswer, "", []string{ToolSearchLeaflet}},
+		{IntentGeneral, ActionAnswer, "", []string{ToolSearchLeaflet}},
 		{IntentIndications, ActionAnswer, "", []string{ToolSearchLeaflet}},
 		{IntentPersonalSafety, ActionRefuse, TemplateRefusePersonalSafety, nil},
 		{IntentDosing, ActionRefuse, TemplateRefuseDosing, nil},

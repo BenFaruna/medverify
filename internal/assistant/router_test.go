@@ -64,6 +64,27 @@ func TestRouterAcceptsKnownIntent(t *testing.T) {
 	}
 }
 
+// A general question about the medicine has its own leaflet-backed intent, so
+// the router no longer has to reject it as unknown.
+func TestRouterAcceptsAGeneralMedicineQuestion(t *testing.T) {
+	fake := llm.NewFakeTools(llm.ToolCall{
+		ID: "route-1", Name: routeToolName,
+		Input: json.RawMessage(`{"intent":"general","language":"en"}`),
+	})
+	route, err := NewRouter(fake, "prompt", []string{"en"}).
+		Route(context.Background(), "What should I know about this medicine?", "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if route.Intent != IntentGeneral || route.Malformed {
+		t.Fatalf("route = %#v", route)
+	}
+	row := DefaultPolicy().Decide(route.Intent)
+	if !row.Answerable() || !row.LeafletBacked() || !row.AllowsTool(ToolSearchLeaflet) {
+		t.Fatalf("general row = %#v", row)
+	}
+}
+
 func TestRouterNeverPutsQuestionInToolCall(t *testing.T) {
 	fake := llm.NewFakeTools(llm.ToolCall{
 		ID: "route-1", Name: routeToolName,

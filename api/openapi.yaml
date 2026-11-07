@@ -317,8 +317,10 @@ paths:
         stored and indexed. When it is not, the answer says so, still lists the
         leaflet document in `sources` so the link is available, and queues a
         background download plus indexing, so asking again later can quote it.
-        A question that names the leaflet is never answered as unclear, even if
-        the intent classifier returns nothing usable.
+        A general question about the medicine is answered from the same leaflet
+        path, and is not reported as unclear. A question that names the leaflet
+        is never answered as unclear, even if the intent classifier returns
+        nothing usable.
       tags: [assistant]
       security:
         - ApiKeyAuth: []
@@ -1608,6 +1610,7 @@ components:
             - ingredients
             - safety_flags
             - leaflet
+            - general
             - indications
             - personal_safety
             - dosing

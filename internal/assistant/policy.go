@@ -9,10 +9,15 @@ type Intent string
 
 // Router intents.
 const (
-	IntentRegistration    Intent = "registration"
-	IntentIngredients     Intent = "ingredients"
-	IntentSafetyFlags     Intent = "safety_flags"
-	IntentLeaflet         Intent = "leaflet"
+	IntentRegistration Intent = "registration"
+	IntentIngredients  Intent = "ingredients"
+	IntentSafetyFlags  Intent = "safety_flags"
+	IntentLeaflet      Intent = "leaflet"
+	// IntentGeneral is the leaflet-backed catch-all for questions about the
+	// medicine that do not fit a narrower intent. It exists so the router has a
+	// useful place for "what should I know about this?" instead of returning
+	// unknown, which the policy turns into "I did not understand".
+	IntentGeneral         Intent = "general"
 	IntentIndications     Intent = "indications"
 	IntentPersonalSafety  Intent = "personal_safety"
 	IntentDosing          Intent = "dosing"
@@ -29,6 +34,7 @@ var Intents = []Intent{
 	IntentIngredients,
 	IntentSafetyFlags,
 	IntentLeaflet,
+	IntentGeneral,
 	IntentIndications,
 	IntentPersonalSafety,
 	IntentDosing,
@@ -139,6 +145,7 @@ func DefaultPolicy() Policy {
 		{Intent: IntentIngredients, Action: ActionAnswer, Tools: []string{ToolIngredients}},
 		{Intent: IntentSafetyFlags, Action: ActionAnswer, Tools: []string{ToolSafetyFlags}},
 		{Intent: IntentLeaflet, Action: ActionAnswer, Tools: []string{ToolSearchLeaflet}},
+		{Intent: IntentGeneral, Action: ActionAnswer, Tools: []string{ToolSearchLeaflet}},
 		{Intent: IntentIndications, Action: ActionAnswer, Tools: []string{ToolSearchLeaflet}, SectionCode: "indications"},
 		{Intent: IntentPersonalSafety, Action: ActionRefuse, Template: TemplateRefusePersonalSafety},
 		{Intent: IntentDosing, Action: ActionRefuse, Template: TemplateRefuseDosing},
@@ -201,6 +208,13 @@ func (p Policy) Validate() error {
 
 // Answerable reports whether the row may reach the orchestrator.
 func (r PolicyRow) Answerable() bool { return r.Action == ActionAnswer }
+
+// LeafletBacked reports whether the row is answered from the leaflet on file.
+// A general question uses the same retrieval and fallback path as a question
+// that explicitly names the leaflet.
+func (r PolicyRow) LeafletBacked() bool {
+	return r.Intent == IntentLeaflet || r.Intent == IntentGeneral
+}
 
 // AllowsTool reports whether a row permits a tool.
 func (r PolicyRow) AllowsTool(name string) bool {

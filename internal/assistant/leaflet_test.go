@@ -174,6 +174,88 @@ func TestAskQuotesAReadableLeafletWithoutQueueingAFetch(t *testing.T) {
 	}
 }
 
+// A general question uses the leaflet path. When the leaflet is known but not
+// readable yet, the person gets the fixed "not readable" answer with the link
+// and a background fetch, not "I did not understand the question".
+func TestAskAnswersAGeneralQuestionFromTheLeafletPath(t *testing.T) {
+	t.Parallel()
+
+	const link = "https://admin.greenbook.nafdac.gov.ng/leaflets/04-0858.pdf"
+	leaflets := &fakeLeaflets{found: true, status: rag.LeafletStatus{
+		ProductID: 42, URL: link,
+	}}
+	fetches := &fakeFetches{}
+	client := llm.NewFake(routeResponse("general"))
+	service, store, scans := newLeafletService(t, client, leaflets, fetches, &fakeSearcher{}, nil)
+	catalog, _ := LoadTemplates(DefaultLanguage)
+	expected, _ := catalog.Text(TemplateFallbackNoLeaflet)
+
+	answer, err := service.Ask(context.Background(), AskRequest{
+		ScanID: scans.scanned.ID, ClientKey: "client",
+		Question: "What should I know about this medicine?",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answer.Answer != expected || answer.Intent != IntentGeneral {
+		t.Fatalf("view = %#v", answer)
+	}
+	if len(answer.Sources) != 1 || answer.Sources[0].URL != link {
+		t.Fatalf("sources = %#v", answer.Sources)
+	}
+	if len(fetches.products) != 1 || fetches.products[0] != 42 {
+		t.Fatalf("queued fetches = %v", fetches.products)
+	}
+	// The router is the only model call: with nothing to quote there is nothing
+	// for the orchestrator to verify.
+	if client.CallsCount() != 1 {
+		t.Fatalf("model was called %d times", client.CallsCount())
+	}
+	if len(store.recorded) != 1 || store.recorded[0].Intent != IntentGeneral {
+		t.Fatalf("recorded = %#v", store.recorded)
+	}
+}
+
+// A readable leaflet answers a general question through the normal grounded
+// path, and the recorded intent stays general.
+func TestAskQuotesTheLeafletForAGeneralQuestion(t *testing.T) {
+	t.Parallel()
+
+	leaflets := &fakeLeaflets{found: true, status: rag.LeafletStatus{
+		ProductID: 42, URL: "https://example.test/leaflet.pdf", DocumentID: 9,
+		DocumentURL: "https://example.test/leaflet.pdf", DocumentStatus: "ok", Chunks: 12,
+	}}
+	searcher := &fakeSearcher{hits: []rag.Hit{{
+		ChunkID: 5, DocumentID: 9, SectionCode: "4.4", Heading: "Warnings",
+		Text: "Keep out of reach of children.", SourceURL: "https://example.test/leaflet.pdf",
+	}}}
+	client := llm.NewFake(
+		routeResponse("general"),
+		toolCall("search-1", ToolSearchLeaflet, `{"query":"what should I know"}`),
+		toolCall("search-2", ToolSearchLeaflet, `{"query":"children"}`),
+		submitAnswer(`{"not_found":false,"claims":[{"text":"The leaflet says: \"Keep out of reach of children.\"","source_ids":["leaflet:5"]}]}`),
+		supportAll(),
+	)
+	service, store, scans := newLeafletService(t, client, leaflets, &fakeFetches{}, searcher, nil)
+
+	answer, err := service.Ask(context.Background(), AskRequest{
+		ScanID: scans.scanned.ID, ClientKey: "client",
+		Question: "What should I know about this medicine?",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !answer.Verified || answer.Intent != IntentGeneral {
+		t.Fatalf("view = %#v", answer)
+	}
+	if len(searcher.requests) != 2 {
+		t.Fatalf("searches = %d, want 2", len(searcher.requests))
+	}
+	if len(store.recorded) != 1 || len(store.recorded[0].ToolLogs) != 2 {
+		t.Fatalf("recorded = %#v", store.recorded)
+	}
+}
+
 // A leaflet that was downloaded but has no text layer is not going to gain one by
 // being downloaded again, so the fixed answer must not queue a second fetch.
 func TestAskDoesNotRedownloadAScannedLeaflet(t *testing.T) {

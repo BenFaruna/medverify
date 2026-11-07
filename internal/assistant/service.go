@@ -302,7 +302,7 @@ func (s *Service) Ask(ctx context.Context, request AskRequest) (AnswerView, erro
 	// would fail verification. Answer from the fixed text instead, keep the link
 	// that is on file, and ask for a download in the background so the next ask
 	// can quote the leaflet itself.
-	if row.Intent == IntentLeaflet && !session.Leaflet.Readable() {
+	if row.LeafletBacked() && !session.Leaflet.Readable() {
 		return s.answerWithoutLeaflet(ctx, answerContext{
 			conversation: conversation, turn: turn, question: question,
 			route: route, catalog: catalog, session: session,
@@ -353,7 +353,7 @@ func (s *Service) Ask(ctx context.Context, request AskRequest) (AnswerView, erro
 	// "the leaflet has no such passage" arrives with a way to read the leaflet
 	// rather than as a dead end. The link is a stored fact, not model text, and
 	// no claim is made about what the leaflet says.
-	if len(sources) == 0 && row.Intent == IntentLeaflet {
+	if len(sources) == 0 && row.LeafletBacked() {
 		if citation, ok := leafletDocumentCitation(session.Leaflet); ok {
 			sources = append(sources, SourceView{
 				ID: citation.ID, Label: "1", Kind: citation.Kind,
