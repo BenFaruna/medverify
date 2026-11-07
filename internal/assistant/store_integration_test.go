@@ -70,7 +70,12 @@ func TestStorePersistsTranscriptAndToolAuditRows(t *testing.T) {
 			Latency:   12 * time.Millisecond,
 		}},
 		SourceIDs: []string{"leaflet:9"},
-		Verifier:  "ok",
+		SourceDetails: []assistant.SourceView{{
+			ID: "leaflet:9", Label: "1", Kind: "leaflet",
+			Title: "Warnings", URL: "https://example.test/leaflet.pdf",
+			Text: "Keep out of reach of children.",
+		}},
+		Verifier: "ok",
 	})
 	require.NoError(t, err)
 
@@ -82,6 +87,11 @@ func TestStorePersistsTranscriptAndToolAuditRows(t *testing.T) {
 	assert.Equal(t, "assistant", messages[1].Role)
 	assert.Equal(t, assistant.IntentLeaflet, assistant.Intent(messages[1].Intent))
 	assert.Equal(t, []string{"leaflet:9"}, messages[1].SourceIDs)
+	require.Len(t, messages[1].SourceDetails, 1)
+	assert.Equal(t, "Warnings", messages[1].SourceDetails[0].Title)
+	assert.Equal(t, "https://example.test/leaflet.pdf", messages[1].SourceDetails[0].URL)
+	assert.Empty(t, messages[1].SourceDetails[0].Text,
+		"passage text must not be duplicated into the transcript")
 	assert.Equal(t, []string{assistant.ToolSearchLeaflet}, messages[1].ToolNames)
 	assert.Equal(t, "ok", messages[1].Verifier)
 

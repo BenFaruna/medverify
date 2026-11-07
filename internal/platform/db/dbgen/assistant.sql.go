@@ -201,13 +201,13 @@ func (q *Queries) InsertAssistantToolCall(ctx context.Context, arg InsertAssista
 const insertMessage = `-- name: InsertMessage :one
 INSERT INTO messages (
   conversation_id, scan_id, turn, role, content, intent, language,
-  tool_names, source_ids, verifier, refusal_reason
+  tool_names, source_ids, source_details, verifier, refusal_reason
 ) VALUES (
   $1, $2, $3, $4, $5, $6,
   $7, $8, $9, $10,
-  $11
+  $11, $12
 )
-RETURNING id, conversation_id, scan_id, turn, role, content, intent, language, tool_names, source_ids, verifier, refusal_reason, created_at
+RETURNING id, conversation_id, scan_id, turn, role, content, intent, language, tool_names, source_ids, verifier, refusal_reason, created_at, source_details
 `
 
 type InsertMessageParams struct {
@@ -220,6 +220,7 @@ type InsertMessageParams struct {
 	Language       *string   `json:"language"`
 	ToolNames      []string  `json:"tool_names"`
 	SourceIds      []string  `json:"source_ids"`
+	SourceDetails  []byte    `json:"source_details"`
 	Verifier       *string   `json:"verifier"`
 	RefusalReason  *string   `json:"refusal_reason"`
 }
@@ -235,6 +236,7 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (M
 		arg.Language,
 		arg.ToolNames,
 		arg.SourceIds,
+		arg.SourceDetails,
 		arg.Verifier,
 		arg.RefusalReason,
 	)
@@ -253,6 +255,7 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (M
 		&i.Verifier,
 		&i.RefusalReason,
 		&i.CreatedAt,
+		&i.SourceDetails,
 	)
 	return i, err
 }
@@ -342,7 +345,7 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 }
 
 const listMessages = `-- name: ListMessages :many
-SELECT id, conversation_id, scan_id, turn, role, content, intent, language, tool_names, source_ids, verifier, refusal_reason, created_at FROM messages
+SELECT id, conversation_id, scan_id, turn, role, content, intent, language, tool_names, source_ids, verifier, refusal_reason, created_at, source_details FROM messages
 WHERE conversation_id = $1
 ORDER BY turn, id
 `
@@ -370,6 +373,7 @@ func (q *Queries) ListMessages(ctx context.Context, conversationID uuid.UUID) ([
 			&i.Verifier,
 			&i.RefusalReason,
 			&i.CreatedAt,
+			&i.SourceDetails,
 		); err != nil {
 			return nil, err
 		}

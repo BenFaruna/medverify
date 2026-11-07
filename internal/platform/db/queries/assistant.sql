@@ -25,11 +25,11 @@ WHERE conversation_id = @conversation_id AND role = 'user';
 -- name: InsertMessage :one
 INSERT INTO messages (
   conversation_id, scan_id, turn, role, content, intent, language,
-  tool_names, source_ids, verifier, refusal_reason
+  tool_names, source_ids, source_details, verifier, refusal_reason
 ) VALUES (
   @conversation_id, @scan_id, @turn, @role, @content, sqlc.narg('intent'),
-  sqlc.narg('language'), @tool_names, @source_ids, sqlc.narg('verifier'),
-  sqlc.narg('refusal_reason')
+  sqlc.narg('language'), @tool_names, @source_ids, @source_details,
+  sqlc.narg('verifier'), sqlc.narg('refusal_reason')
 )
 RETURNING *;
 

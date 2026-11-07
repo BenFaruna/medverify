@@ -280,7 +280,10 @@ func TestConversationReturnsTheStoredTranscript(t *testing.T) {
 	store := &fakeTranscriptStore{exists: true, conversation: Conversation{
 		ID: uuid.New(), ScanID: scans.scanned.ID, Language: "en",
 		ExpiresAt: time.Now().Add(time.Hour),
-	}, messages: []Message{{Turn: 1, Role: "user", Content: "q"}, {Turn: 1, Role: "assistant", Content: "a"}}}
+	}, messages: []Message{
+		{Turn: 1, Role: "user", Content: "q"},
+		{Turn: 1, Role: "assistant", Content: "a", SourceIDs: []string{"registry:A4-1234#ingredients"}},
+	}}
 	service := newTestService(t, llm.NewFake(), store, scans, &fakeSearcher{})
 	view, err := service.Conversation(context.Background(), scans.scanned.ID, "client")
 	if err != nil {
@@ -288,5 +291,14 @@ func TestConversationReturnsTheStoredTranscript(t *testing.T) {
 	}
 	if len(view.Messages) != 2 || view.Messages[1].Content != "a" {
 		t.Fatalf("view = %#v", view)
+	}
+	// A transcript written before source_details existed still gets a readable
+	// citation instead of a raw chunk id.
+	if len(view.Messages[1].SourceDetails) != 1 {
+		t.Fatalf("source details = %#v", view.Messages[1].SourceDetails)
+	}
+	detail := view.Messages[1].SourceDetails[0]
+	if detail.Title != "NAFDAC registry ingredients" || detail.Label != "1" {
+		t.Fatalf("source detail = %#v", detail)
 	}
 }

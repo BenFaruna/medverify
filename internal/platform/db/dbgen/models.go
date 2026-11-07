@@ -98,6 +98,7 @@ type Message struct {
 	Verifier       *string   `json:"verifier"`
 	RefusalReason  *string   `json:"refusal_reason"`
 	CreatedAt      time.Time `json:"created_at"`
+	SourceDetails  []byte    `json:"source_details"`
 }
 
 type Product struct {

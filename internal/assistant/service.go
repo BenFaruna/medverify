@@ -207,14 +207,15 @@ type AnswerView struct {
 
 // MessageView is one transcript row.
 type MessageView struct {
-	Turn      int       `json:"turn"`
-	Role      string    `json:"role"`
-	Content   string    `json:"content"`
-	Intent    string    `json:"intent,omitempty"`
-	Language  string    `json:"language,omitempty"`
-	Sources   []string  `json:"sources,omitempty"`
-	Verifier  string    `json:"verifier,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
+	Turn          int          `json:"turn"`
+	Role          string       `json:"role"`
+	Content       string       `json:"content"`
+	Intent        string       `json:"intent,omitempty"`
+	Language      string       `json:"language,omitempty"`
+	Sources       []string     `json:"sources,omitempty"`
+	SourceDetails []SourceView `json:"source_details,omitempty"`
+	Verifier      string       `json:"verifier,omitempty"`
+	CreatedAt     time.Time    `json:"created_at"`
 }
 
 // ConversationView is the transcript response.
@@ -364,7 +365,7 @@ func (s *Service) Ask(ctx context.Context, request AskRequest) (AnswerView, erro
 	record := TurnRecord{
 		Conversation: conversation, Turn: turn, User: question, Answer: result.Text,
 		Intent: route.Intent, Language: route.Language, ToolLogs: result.ToolLogs,
-		SourceIDs: sourceIDs, Verifier: result.Verification.Reason,
+		SourceIDs: sourceIDs, SourceDetails: sources, Verifier: result.Verification.Reason,
 		RefusalKey: result.FallbackKey,
 	}
 	if err := s.store.RecordTurn(ctx, record); err != nil {
@@ -413,14 +414,54 @@ func (s *Service) Conversation(ctx context.Context, scanID uuid.UUID, clientKey 
 		Messages: make([]MessageView, 0, len(messages)),
 	}
 	for _, message := range messages {
+		details := message.SourceDetails
+		if len(details) == 0 {
+			details = sourceDetailsFromIDs(message.SourceIDs)
+		}
 		view.Messages = append(view.Messages, MessageView{
 			Turn: message.Turn, Role: message.Role, Content: message.Content,
 			Intent: message.Intent, Language: message.Language,
-			Sources: message.SourceIDs, Verifier: message.Verifier,
-			CreatedAt: message.CreatedAt,
+			Sources: message.SourceIDs, SourceDetails: details,
+			Verifier: message.Verifier, CreatedAt: message.CreatedAt,
 		})
 	}
 	return view, nil
+}
+
+// sourceDetailsFromIDs gives transcripts written before source_details existed
+// a human-readable citation list. It cannot recover a URL, but it stops the UI
+// showing a raw chunk id, which reads like a database leak rather than a source.
+func sourceDetailsFromIDs(ids []string) []SourceView {
+	if len(ids) == 0 {
+		return nil
+	}
+	details := make([]SourceView, 0, len(ids))
+	for index, id := range ids {
+		kind, title := sourceKindAndTitle(id)
+		details = append(details, SourceView{
+			ID: id, Label: fmt.Sprintf("%d", index+1), Kind: kind, Title: title,
+		})
+	}
+	return details
+}
+
+func sourceKindAndTitle(id string) (string, string) {
+	switch {
+	case strings.HasPrefix(id, "leaflet:document"):
+		return "leaflet_document", "Leaflet for this pack"
+	case strings.HasPrefix(id, "leaflet:"):
+		return "leaflet", "Leaflet passage"
+	case strings.HasPrefix(id, "watchlist:"):
+		return "safety_flag", "Safety watchlist entry"
+	case strings.HasPrefix(id, "flag:"):
+		return "safety_flag", "Safety flag"
+	case strings.HasPrefix(id, "registry:") && strings.HasSuffix(id, "#ingredients"):
+		return "registry_record", "NAFDAC registry ingredients"
+	case strings.HasPrefix(id, "registry:"):
+		return "registry_record", "NAFDAC registry record"
+	default:
+		return "source", "Source"
+	}
 }
 
 func (s *Service) loadScan(ctx context.Context, id uuid.UUID, clientKey string) (scan.Scan, error) {

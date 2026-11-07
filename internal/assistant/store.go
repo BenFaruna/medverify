@@ -43,6 +43,7 @@ type Message struct {
 	Language      string
 	ToolNames     []string
 	SourceIDs     []string
+	SourceDetails []SourceView
 	Verifier      string
 	RefusalReason string
 	CreatedAt     time.Time
@@ -131,16 +132,17 @@ func (s *Store) Messages(ctx context.Context, conversationID uuid.UUID) ([]Messa
 // TurnRecord is everything written for one completed turn. User text is stored
 // for the transcript and never logged.
 type TurnRecord struct {
-	Conversation Conversation
-	Turn         int
-	User         string
-	Answer       string
-	Intent       Intent
-	Language     string
-	ToolLogs     []ToolLog
-	SourceIDs    []string
-	Verifier     string
-	RefusalKey   string
+	Conversation  Conversation
+	Turn          int
+	User          string
+	Answer        string
+	Intent        Intent
+	Language      string
+	ToolLogs      []ToolLog
+	SourceIDs     []string
+	SourceDetails []SourceView
+	Verifier      string
+	RefusalKey    string
 }
 
 // RecordTurn writes both messages, every tool audit row, and advances the
@@ -158,6 +160,10 @@ func (s *Store) RecordTurn(ctx context.Context, record TurnRecord) error {
 	language := record.Language
 	verifier := record.Verifier
 	refusal := record.RefusalKey
+	sourceDetails, err := sourceDetailsJSON(record.SourceDetails)
+	if err != nil {
+		return fmt.Errorf("assistant: encode source details: %w", err)
+	}
 	userRow, err := q.InsertMessage(ctx, dbgen.InsertMessageParams{
 		ConversationID: record.Conversation.ID,
 		ScanID:         record.Conversation.ScanID,
@@ -168,6 +174,7 @@ func (s *Store) RecordTurn(ctx context.Context, record TurnRecord) error {
 		Language:       &language,
 		ToolNames:      []string{},
 		SourceIds:      []string{},
+		SourceDetails:  []byte("[]"),
 	})
 	if err != nil {
 		return fmt.Errorf("assistant: insert user message: %w", err)
@@ -209,6 +216,7 @@ func (s *Store) RecordTurn(ctx context.Context, record TurnRecord) error {
 		Language:       &language,
 		ToolNames:      emptyIfNil(toolNames),
 		SourceIds:      emptyIfNil(record.SourceIDs),
+		SourceDetails:  sourceDetails,
 		Verifier:       optionalString(verifier),
 		RefusalReason:  optionalString(refusal),
 	}); err != nil {
@@ -231,10 +239,31 @@ func conversationFromRow(row dbgen.Conversation) Conversation {
 	}
 }
 
+// sourceDetailsJSON stores what the UI needs to rebuild a citation. Passage
+// text is left behind: it is already in the answer and the RAG store, and the
+// transcript should not duplicate it.
+func sourceDetailsJSON(sources []SourceView) ([]byte, error) {
+	if len(sources) == 0 {
+		return []byte("[]"), nil
+	}
+	details := make([]SourceView, len(sources))
+	copy(details, sources)
+	for i := range details {
+		details[i].Text = ""
+	}
+	return json.Marshal(details)
+}
+
 func messageFromRow(row dbgen.Message) Message {
 	message := Message{
 		ID: row.ID, Turn: int(row.Turn), Role: row.Role, Content: row.Content,
 		ToolNames: row.ToolNames, SourceIDs: row.SourceIds, CreatedAt: row.CreatedAt,
+	}
+	if len(row.SourceDetails) > 0 {
+		var details []SourceView
+		if err := json.Unmarshal(row.SourceDetails, &details); err == nil {
+			message.SourceDetails = details
+		}
 	}
 	if row.Intent != nil {
 		message.Intent = *row.Intent

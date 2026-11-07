@@ -1758,8 +1758,17 @@ components:
                 type: string
               sources:
                 type: array
+                description: Stable source IDs recorded for audit.
                 items:
                   type: string
+              source_details:
+                type: array
+                description: |-
+                  Display details for the recorded sources, so a reopened
+                  conversation keeps real titles and links. Older transcripts
+                  derive human-readable details from `sources` and omit URLs.
+                items:
+                  $ref: "#/components/schemas/AssistantSource"
               verifier:
                 type: string
               created_at:
