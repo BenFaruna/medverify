@@ -39,18 +39,38 @@
         </div>
 
         <div class="header-actions">
+          <button
+            id="conversations-toggle"
+            type="button"
+            class="pill-link conversations-toggle"
+            aria-controls="conversations-panel"
+            aria-expanded="false"
+            data-copy-aria-label="conversationsToggle"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.5 6.5h15M4.5 12h15M4.5 17.5h9" />
+            </svg>
+            <span class="nav-label" data-copy="conversationsShort">Chats</span>
+          </button>
+
           <!-- Signed out, /settings sends the visitor to /login. One link keeps
                the header from guessing which state the browser is in. -->
-          <a class="pill-link" href="/settings">Account</a>
+          <a class="pill-link" href="/settings" aria-label="Account" data-copy-aria-label="account">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="8.5" r="3.2" />
+              <path d="M5.5 19c.9-3 3.4-4.6 6.5-4.6s5.6 1.6 6.5 4.6" />
+            </svg>
+            <span class="nav-label" data-copy="account">Account</span>
+          </a>
 
           <details class="settings">
-            <summary>
+            <summary aria-label="Settings" data-copy-aria-label="settings">
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
                 <path d="M4 8h16M4 16h16" />
                 <circle cx="9" cy="8" r="2.2" />
                 <circle cx="15" cy="16" r="2.2" />
               </svg>
-              <span data-copy="settings">Settings</span>
+              <span class="nav-label" data-copy="settings">Settings</span>
             </summary>
             <div class="settings-panel">
               <div class="field">
@@ -80,81 +100,112 @@
         </p>
       </div>
 
-      <main id="main" class="chat">
-        <div id="log" class="log" role="log" aria-label="Conversation" data-copy-aria-label="conversation" tabindex="0">
-          <div class="msg assistant intro">
-            <div class="bubble">
-              <p class="eyebrow" data-copy="startHere">Start here</p>
-              <p class="lede" data-copy="introLede">
-                Add photos of a medicine pack and I will compare what is printed
-                on it with NAFDAC records.
-              </p>
-              <ul class="tips">
-                <li><span class="step" aria-hidden="true">1</span><span data-copy="tipFront">Front, with the product name</span></li>
-                <li><span class="step" aria-hidden="true">2</span><span data-copy="tipBack">Back, with the NRN</span></li>
-                <li><span class="step" aria-hidden="true">3</span><span data-copy="tipSide">A side, with the ingredients</span></li>
-              </ul>
-              <p class="hint" data-copy="introHint">
-                Up to four photos. Lay the pack flat, fill the frame, and avoid
-                glare. Not found in NAFDAC records does not mean a medicine is
-                fake: our data can be incomplete. An unreadable photo is not a
-                judgement of the pack.
-              </p>
+      <div class="app-body">
+        <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+        <aside id="conversations-panel" class="conversations-panel" aria-labelledby="conversations-heading">
+          <div class="conversations-head">
+            <h2 id="conversations-heading" data-copy="conversationsHeading">Conversations</h2>
+            <button id="conversations-close" type="button" class="conversations-close" data-copy-aria-label="closeConversations">×</button>
+          </div>
+          <button id="new-conversation" type="button" class="new-conversation" data-copy="newConversation">New pack</button>
+          <div class="conversations-filter">
+            <button id="archived-toggle" type="button" class="archive-toggle" aria-pressed="false" data-copy="archivedView">Archived</button>
+          </div>
+          <p id="conversation-error" class="form-error conversation-error" role="alert" hidden></p>
+          <ul id="conversation-list" class="conversation-list" aria-label="Conversations" data-copy-aria-label="conversationsHeading"></ul>
+          <p id="conversation-empty" class="hint conversation-empty" data-copy="noConversations">No conversations yet.</p>
+        </aside>
+
+        <main id="main" class="chat">
+          <div id="log" class="log" role="log" aria-label="Conversation" data-copy-aria-label="conversation" tabindex="0">
+            <div class="msg assistant intro">
+              <div class="bubble">
+                <p class="eyebrow" data-copy="startHere">Start here</p>
+                <p class="lede" data-copy="introLede">
+                  Add photos of a medicine pack and I will compare what is printed
+                  on it with NAFDAC records.
+                </p>
+                <ul class="tips">
+                  <li><span class="step" aria-hidden="true">1</span><span data-copy="tipFront">Front, with the product name</span></li>
+                  <li><span class="step" aria-hidden="true">2</span><span data-copy="tipBack">Back, with the NRN</span></li>
+                  <li><span class="step" aria-hidden="true">3</span><span data-copy="tipSide">A side, with the ingredients</span></li>
+                </ul>
+                <p class="hint" data-copy="introHint">
+                  Up to four photos. Lay the pack flat, fill the frame, and avoid
+                  glare. Not found in NAFDAC records does not mean a medicine is
+                  fake: our data can be incomplete. An unreadable photo is not a
+                  judgement of the pack.
+                </p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="dock">
-          <div id="chips" class="chips" role="group" aria-label="Suggested actions" data-copy-aria-label="suggestedActions"></div>
+          <div class="dock">
+            <div id="chips" class="chips" role="group" aria-label="Suggested actions" data-copy-aria-label="suggestedActions"></div>
 
-          <form id="chat-form" class="composer" novalidate>
-            <ul id="tray" class="tray" aria-label="Photos ready to send" data-copy-aria-label="photosReady" hidden></ul>
+            <form id="chat-form" class="composer" novalidate>
+              <ul id="tray" class="tray" aria-label="Photos ready to send" data-copy-aria-label="photosReady" hidden></ul>
 
-            <div class="row">
-              <div class="composer-field">
-                <div id="tools" class="tools">
-                  <!-- One control for the camera and the photo library: the
-                       browser's own picker lets the person choose either. -->
-                  <button id="photo-btn" type="button" class="photo-btn" aria-label="Add photos of the pack" data-copy-aria-label="addPhotosOfPack" title="Add photos" data-copy-title="addPhotos">
-                    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                      <rect x="3.2" y="6.5" width="17.6" height="13" rx="3" />
-                      <circle cx="12" cy="13" r="3.4" />
-                      <path d="M8.4 6.5 9.6 4.6h4.8l1.2 1.9" />
-                    </svg>
-                    <span class="photo-btn-text" data-copy="addPhotos">Add photos</span>
-                  </button>
+              <div class="row">
+                <div class="composer-field">
+                  <div id="tools" class="tools">
+                    <!-- One control for the camera and the photo library: the
+                         browser's own picker lets the person choose either. -->
+                    <button id="photo-btn" type="button" class="photo-btn" aria-label="Add photos of the pack" data-copy-aria-label="addPhotosOfPack" title="Add photos" data-copy-title="addPhotos">
+                      <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3.2" y="6.5" width="17.6" height="13" rx="3" />
+                        <circle cx="12" cy="13" r="3.4" />
+                        <path d="M8.4 6.5 9.6 4.6h4.8l1.2 1.9" />
+                      </svg>
+                      <span class="photo-btn-text" data-copy="addPhotos">Add photos</span>
+                    </button>
+                  </div>
+
+                  <label for="question" class="sr-only" data-copy="yourQuestion">Your question</label>
+                  <input
+                    id="question"
+                    name="question"
+                    type="text"
+                    maxlength="500"
+                    autocomplete="off"
+                    disabled
+                    placeholder="Add photos to begin"
+                    data-copy-placeholder="addPhotosToBegin"
+                    aria-describedby="composer-hint"
+                  />
                 </div>
 
-                <label for="question" class="sr-only" data-copy="yourQuestion">Your question</label>
-                <input
-                  id="question"
-                  name="question"
-                  type="text"
-                  maxlength="500"
-                  autocomplete="off"
-                  disabled
-                  placeholder="Add photos to begin"
-                  data-copy-placeholder="addPhotosToBegin"
-                  aria-describedby="composer-hint"
-                />
+                <button id="send" type="submit" class="send" aria-label="Check this pack" data-copy-aria-label="checkThisPack" aria-disabled="true">
+                  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 19V6M6.5 11.5L12 6l5.5 5.5" />
+                  </svg>
+                </button>
               </div>
 
-              <button id="send" type="submit" class="send" aria-label="Check this pack" data-copy-aria-label="checkThisPack" aria-disabled="true">
-                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 19V6M6.5 11.5L12 6l5.5 5.5" />
-                </svg>
-              </button>
-            </div>
+              <p id="composer-hint" class="hint" aria-live="polite"></p>
 
-            <p id="composer-hint" class="hint" aria-live="polite"></p>
-
-            <!-- No capture attribute: phones offer the camera and the photo
-                 library in one sheet, and desktops open the file browser. -->
-            <input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
-          </form>
-        </div>
-      </main>
+              <!-- No capture attribute: phones offer the camera and the photo
+                   library in one sheet, and desktops open the file browser. -->
+              <input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+            </form>
+          </div>
+        </main>
+      </div>
     </div>
+
+    <dialog id="delete-dialog" class="modal" aria-labelledby="delete-dialog-title">
+      <form method="dialog" class="modal-card">
+        <h2 id="delete-dialog-title" data-copy="deleteDialogTitle">Delete this conversation?</h2>
+        <p id="delete-dialog-body" class="hint" data-copy="deleteDialogBody">
+          This erases the pack and its messages. This cannot be undone.
+        </p>
+        <div class="modal-actions">
+          <button type="submit" value="cancel" class="btn ghost" data-copy="cancel">Cancel</button>
+          <button type="submit" value="confirm" class="btn danger" data-copy="deleteConversation">Delete</button>
+        </div>
+      </form>
+    </dialog>
 
     <noscript>
       <p class="noscript" data-copy="noscript">This page needs JavaScript to upload photos.</p>

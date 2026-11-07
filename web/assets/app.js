@@ -33,6 +33,13 @@ const asked = new Set();
 let lastView = null;
 /** @type {HTMLElement | null} */
 let lastResultContainer = null;
+/** True when the open conversation is archived, so it cannot accept questions. */
+let readOnly = false;
+/** @type {object[]} The side panel's current page of conversations. */
+let conversations = [];
+let showingArchived = false;
+/** @type {Node | null} The intro card, restored when a new pack starts. */
+let introTemplate = null;
 
 /** @type {object} */
 let activeCopy = COPY.en;
@@ -53,6 +60,17 @@ const el = {
   question: document.getElementById("question"),
   send: document.getElementById("send"),
   hint: document.getElementById("composer-hint"),
+  conversationsToggle: document.getElementById("conversations-toggle"),
+  conversationsPanel: document.getElementById("conversations-panel"),
+  conversationsClose: document.getElementById("conversations-close"),
+  newConversation: document.getElementById("new-conversation"),
+  archivedToggle: document.getElementById("archived-toggle"),
+  conversationList: document.getElementById("conversation-list"),
+  conversationEmpty: document.getElementById("conversation-empty"),
+  conversationError: document.getElementById("conversation-error"),
+  sidebarBackdrop: document.getElementById("sidebar-backdrop"),
+  deleteDialog: document.getElementById("delete-dialog"),
+  deleteDialogBody: document.getElementById("delete-dialog-body"),
 };
 
 function t(key, params) {
@@ -60,6 +78,27 @@ function t(key, params) {
   return template.replace(/\{(\w+)\}/g, (match, name) =>
     params && params[name] !== undefined ? String(params[name]) : match,
   );
+}
+
+// Rewrites a subtree's static copy. Cloned nodes keep their data-copy keys, so
+// the intro card can be restored after a language change and still translate.
+function translateTree(root) {
+  for (const node of root.querySelectorAll("[data-copy]")) {
+    const value = activeCopy[node.dataset.copy];
+    if (value !== undefined) node.textContent = value;
+  }
+  for (const node of root.querySelectorAll("[data-copy-aria-label]")) {
+    const value = activeCopy[node.dataset.copyAriaLabel];
+    if (value !== undefined) node.setAttribute("aria-label", value);
+  }
+  for (const node of root.querySelectorAll("[data-copy-title]")) {
+    const value = activeCopy[node.dataset.copyTitle];
+    if (value !== undefined) node.setAttribute("title", value);
+  }
+  for (const node of root.querySelectorAll("[data-copy-content]")) {
+    const value = activeCopy[node.dataset.copyContent];
+    if (value !== undefined) node.setAttribute("content", value);
+  }
 }
 
 // Rewrites the static page and anything already rendered for the selected
@@ -71,22 +110,7 @@ function applyCopy() {
   document.documentElement.lang = language;
   document.title = copy.pageTitle;
 
-  for (const node of document.querySelectorAll("[data-copy]")) {
-    const value = copy[node.dataset.copy];
-    if (value !== undefined) node.textContent = value;
-  }
-  for (const node of document.querySelectorAll("[data-copy-aria-label]")) {
-    const value = copy[node.dataset.copyAriaLabel];
-    if (value !== undefined) node.setAttribute("aria-label", value);
-  }
-  for (const node of document.querySelectorAll("[data-copy-title]")) {
-    const value = copy[node.dataset.copyTitle];
-    if (value !== undefined) node.setAttribute("title", value);
-  }
-  for (const node of document.querySelectorAll("[data-copy-content]")) {
-    const value = copy[node.dataset.copyContent];
-    if (value !== undefined) node.setAttribute("content", value);
-  }
+  translateTree(document);
 
   const languageHint = document.getElementById("language-hint");
   if (languageHint) {
@@ -95,6 +119,8 @@ function applyCopy() {
 
   updateComposer();
   renderChips();
+  updateArchivedToggle();
+  renderConversationList();
   rerenderResult();
 }
 
@@ -216,6 +242,7 @@ function describeError(error) {
     corrupt_image: "errorCorruptImage",
     invalid_language: "errorInvalidLanguage",
     unavailable: "errorUnavailable",
+    not_found: "errorNotFound",
   };
   return t(messages[error.code] || "errorGeneric", { code: error.code });
 }
@@ -541,6 +568,73 @@ function showResult(pending, view) {
   scrollToEnd();
 }
 
+// Appends a result without a pending bubble. Used when replaying a stored
+// conversation, where the result already exists.
+function appendResult(view) {
+  const row = text("div", "msg assistant wide");
+  const bubble = text("div", "bubble");
+  const container = text("div", "result");
+  renderResult(view, container);
+  bubble.append(container);
+  row.append(bubble);
+  el.log.append(row);
+
+  lastView = view;
+  lastResultContainer = container;
+}
+
+// Shared by live answers and replayed transcripts so a citation keeps its
+// label, title, and link after the conversation is reopened.
+function appendSources(bubble, sources) {
+  if (!Array.isArray(sources) || sources.length === 0) return;
+
+  const citations = text("div", "citations");
+  citations.append(text("p", null, t("sources")));
+  const list = document.createElement("ul");
+  for (const source of sources) {
+    if (!source || typeof source !== "object") continue;
+    const item = document.createElement("li");
+    const label = [source.label, source.title || source.kind || source.id]
+      .filter(Boolean)
+      .join(": ");
+    if (source.url) {
+      const link = document.createElement("a");
+      link.href = source.url;
+      link.rel = "noopener noreferrer";
+      link.target = "_blank";
+      link.textContent = label || t("sourceDocument");
+      item.append(link);
+    } else {
+      item.textContent = label || t("sourceDocument");
+    }
+    list.append(item);
+  }
+  if (list.childElementCount > 0) {
+    citations.append(list);
+    bubble.append(citations);
+  }
+}
+
+// --- Stored conversation --------------------------------------------------
+
+function addStoredAnswer(message) {
+  const { bubble } = addMessage("assistant");
+  bubble.append(text("p", "answer-text", message.content));
+  appendSources(bubble, message.source_details);
+}
+
+// Replays the saved transcript in turn order. The result card is rendered
+// separately, before these turns, because the transcript holds only questions.
+function renderTranscript(transcript) {
+  for (const message of transcript.messages || []) {
+    if (message.role === "user") {
+      addUserText(message.content);
+    } else if (message.role === "assistant" && message.content) {
+      addStoredAnswer(message);
+    }
+  }
+}
+
 // --- Upload and poll ------------------------------------------------------
 
 async function poll(scanId, pending) {
@@ -619,6 +713,8 @@ async function sendPack() {
       canAsk = true;
       asked.clear();
       renderChips();
+      renderConversationList();
+      void loadConversations();
     } else {
       showError(pending, t("takingTooLong"));
     }
@@ -640,29 +736,7 @@ function showAnswer(pending, answer) {
   const body = text("p", "answer-text", answer.answer);
   if (answer.fallback || !answer.verified) body.classList.add("fixed");
   pending.bubble.append(body);
-
-  if (Array.isArray(answer.sources) && answer.sources.length > 0) {
-    const citations = text("div", "citations");
-    citations.append(text("p", null, t("sources")));
-    const list = document.createElement("ul");
-    for (const source of answer.sources) {
-      const item = document.createElement("li");
-      const label = `${source.label}: ${source.title || source.kind}`;
-      if (source.url) {
-        const link = document.createElement("a");
-        link.href = source.url;
-        link.rel = "noopener noreferrer";
-        link.target = "_blank";
-        link.textContent = label;
-        item.append(link);
-      } else {
-        item.textContent = label;
-      }
-      list.append(item);
-    }
-    citations.append(list);
-    pending.bubble.append(citations);
-  }
+  appendSources(pending.bubble, answer.sources);
   scrollToEnd();
 }
 
@@ -684,6 +758,7 @@ async function sendQuestion(question) {
       body: JSON.stringify({ question }),
     });
     showAnswer(pending, answer);
+    void loadConversations();
   } catch (error) {
     // Give the question back so a retry is one tap.
     el.question.value = question;
@@ -711,7 +786,7 @@ function renderChips() {
 
   const another = text("button", "chip new", t("checkAnotherPack"));
   another.type = "button";
-  another.addEventListener("click", reset);
+  another.addEventListener("click", newConversation);
   el.chips.append(another);
 }
 
@@ -746,6 +821,21 @@ function renderTray() {
 }
 
 function updateComposer() {
+  if (readOnly) {
+    el.tools.hidden = true;
+    el.photoBtn.disabled = true;
+    el.question.disabled = true;
+    el.question.placeholder = t("archivedPlaceholder");
+    el.send.setAttribute("aria-disabled", "true");
+    el.send.setAttribute("aria-label", t("ask"));
+    el.chips.replaceChildren();
+    el.tray.replaceChildren();
+    el.tray.hidden = true;
+    const readOnlyHint = t("archivedReadOnly");
+    if (el.hint.textContent !== readOnlyHint) el.hint.textContent = readOnlyHint;
+    return;
+  }
+
   el.tools.hidden = canAsk;
   el.photoBtn.disabled = busy;
 
@@ -776,10 +866,12 @@ function updateComposer() {
   if (el.hint.textContent !== hintText) el.hint.textContent = hintText;
 }
 
-function reset() {
-  if (busy) return;
+// --- Conversations side panel ---------------------------------------------
+
+function clearConversationState() {
   currentScanId = null;
   canAsk = false;
+  readOnly = false;
   idempotencyKey = null;
   limitNote = "";
   lastView = null;
@@ -788,18 +880,276 @@ function reset() {
   for (const item of pendingFiles) URL.revokeObjectURL(item.url);
   pendingFiles = [];
   el.question.value = "";
-  el.chips.replaceChildren();
+}
 
+function showIntro() {
+  el.log.replaceChildren();
+  if (introTemplate) {
+    const intro = introTemplate.cloneNode(true);
+    translateTree(intro);
+    el.log.append(intro);
+  }
+}
+
+function addArchivedNote() {
+  if (el.log.querySelector(".archived-note")) return;
   const note = addMessage("assistant");
-  note.bubble.append(text("p", null, t("readyNextPack")));
+  note.row.classList.add("archived-note");
+  note.bubble.append(text("p", "hint", t("archivedReadOnly")));
+}
 
+function newConversation() {
+  if (busy) return;
+  clearConversationState();
+  showIntro();
+  el.chips.replaceChildren();
+  if (showingArchived) {
+    showingArchived = false;
+    updateArchivedToggle();
+    void loadConversations();
+  }
   updateComposer();
+  renderConversationList();
+  closeSidebar();
   el.photoBtn.focus();
+}
+
+function setSidebarOpen(open) {
+  if (!el.conversationsPanel) return;
+  el.conversationsPanel.classList.toggle("open", open);
+  el.sidebarBackdrop.hidden = !open;
+  el.conversationsToggle?.setAttribute("aria-expanded", String(open));
+  if (open) el.conversationsClose?.focus();
+}
+
+function closeSidebar() {
+  setSidebarOpen(false);
+}
+
+function updateArchivedToggle() {
+  if (!el.archivedToggle) return;
+  el.archivedToggle.textContent = showingArchived
+    ? t("activeView")
+    : t("archivedView");
+  el.archivedToggle.setAttribute("aria-pressed", String(showingArchived));
+}
+
+function showConversationError(message) {
+  if (!el.conversationError) return;
+  el.conversationError.textContent = message;
+  el.conversationError.hidden = false;
+}
+
+function formatConversationTime(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat("en-NG", {
+      day: "numeric",
+      month: "short",
+    }).format(date);
+  } catch {
+    return "";
+  }
+}
+
+function renderConversationList() {
+  if (!el.conversationList) return;
+  el.conversationList.replaceChildren();
+
+  if (el.conversationEmpty) {
+    el.conversationEmpty.textContent = showingArchived
+      ? t("noArchivedConversations")
+      : t("noConversations");
+    el.conversationEmpty.hidden = conversations.length > 0;
+  }
+
+  for (const conversation of conversations) {
+    const titleText = conversation.title?.trim() || t("untitledConversation");
+    const item = text("li", "conversation-item");
+    if (conversation.id === currentScanId) item.classList.add("active");
+
+    const select = text("button", "conversation-select");
+    select.type = "button";
+    select.append(text("span", "conversation-title", titleText));
+    const meta = [
+      formatConversationTime(conversation.updated_at || conversation.created_at),
+      conversation.archived ? t("archivedBadge") : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    if (meta) select.append(text("span", "conversation-meta", meta));
+    select.addEventListener("click", () => openConversation(conversation.id));
+    item.append(select);
+
+    const actions = text("div", "conversation-actions");
+    const archive = text(
+      "button",
+      "conversation-action",
+      conversation.archived ? t("restoreConversation") : t("archiveConversation"),
+    );
+    archive.type = "button";
+    archive.setAttribute(
+      "aria-label",
+      `${conversation.archived ? t("restoreConversation") : t("archiveConversation")}: ${titleText}`,
+    );
+    archive.addEventListener("click", () =>
+      setConversationArchived(conversation, !conversation.archived),
+    );
+
+    const remove = text("button", "conversation-action danger", t("deleteConversation"));
+    remove.type = "button";
+    remove.setAttribute("aria-label", `${t("deleteConversation")}: ${titleText}`);
+    remove.addEventListener("click", () => deleteConversation(conversation));
+
+    actions.append(archive, remove);
+    item.append(actions);
+    el.conversationList.append(item);
+  }
+}
+
+async function loadConversations() {
+  try {
+    const path = showingArchived ? "/v1/conversations?archived=true" : "/v1/conversations";
+    const result = await api(path);
+    conversations = Array.isArray(result.conversations) ? result.conversations : [];
+    if (el.conversationError) el.conversationError.hidden = true;
+    renderConversationList();
+  } catch (error) {
+    showConversationError(describeError(error));
+  }
+}
+
+async function setConversationArchived(conversation, archived) {
+  try {
+    const updated = await api(`/v1/conversations/${conversation.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ archived }),
+    });
+    if (conversation.id === currentScanId) {
+      readOnly = Boolean(updated.archived);
+      canAsk =
+        !readOnly && Boolean(lastView) &&
+        ["completed", "unreadable"].includes(lastView.status);
+      if (readOnly) {
+        addArchivedNote();
+      } else {
+        el.log.querySelector(".archived-note")?.remove();
+        renderChips();
+      }
+      updateComposer();
+    }
+    await loadConversations();
+  } catch (error) {
+    showConversationError(describeError(error));
+  }
+}
+
+function conversationTitle(conversation) {
+  return conversation.title?.trim() || t("untitledConversation");
+}
+
+// A native dialog keeps focus inside the confirmation, supports Escape, and
+// reads as a normal modal to assistive technology. The window.confirm fallback
+// is only for a browser without <dialog>.
+function askDeleteConversation(conversation) {
+  const dialog = el.deleteDialog;
+  if (!dialog || typeof dialog.showModal !== "function") {
+    return Promise.resolve(window.confirm(t("confirmDeleteConversation")));
+  }
+
+  el.deleteDialogBody.textContent = t("deleteDialogBody", {
+    title: conversationTitle(conversation),
+  });
+  dialog.returnValue = "";
+  return new Promise((resolve) => {
+    const onClose = () => {
+      dialog.removeEventListener("close", onClose);
+      resolve(dialog.returnValue === "confirm");
+    };
+    dialog.addEventListener("close", onClose);
+    dialog.showModal();
+  });
+}
+
+async function deleteConversation(conversation) {
+  if (!(await askDeleteConversation(conversation))) return;
+  try {
+    await api(`/v1/conversations/${conversation.id}`, { method: "DELETE" });
+    if (conversation.id === currentScanId) {
+      clearConversationState();
+      showIntro();
+      el.chips.replaceChildren();
+      updateComposer();
+    }
+    await loadConversations();
+  } catch (error) {
+    showConversationError(describeError(error));
+  }
+}
+
+async function openConversation(id) {
+  if (busy) return;
+  busy = true;
+  clearConversationState();
+  closeSidebar();
+  el.log.replaceChildren();
+  const loading = addPending(t("loadingConversation"));
+  updateComposer();
+
+  try {
+    const [scan, transcript] = await Promise.all([
+      api(`/v1/scans/${id}`),
+      api(`/v1/scans/${id}/conversation`).catch((error) => {
+        // An expired transcript must not hide the scan result. Asking again
+        // starts a fresh transcript for the same pack.
+        if (error instanceof ApiError && error.status === 410) return null;
+        throw error;
+      }),
+    ]);
+
+    currentScanId = id;
+    const summary = conversations.find((conversation) => conversation.id === id);
+    readOnly = Boolean(summary?.archived);
+    loading.row.remove();
+
+    let view = scan;
+    if (!isTerminal(view.status)) {
+      const pending = addPending(t("stillChecking"));
+      view = await poll(id, pending);
+      if (view) {
+        pending.row.remove();
+      } else {
+        showError(pending, t("takingTooLong"));
+      }
+    }
+
+    if (view) {
+      appendResult(view);
+      canAsk =
+        !readOnly && ["completed", "unreadable"].includes(view.status);
+    }
+    if (transcript) renderTranscript(transcript);
+    if (readOnly) addArchivedNote();
+    scrollToEnd();
+  } catch (error) {
+    loading.row.remove();
+    showConversationError(describeError(error));
+    showIntro();
+  } finally {
+    busy = false;
+    renderConversationList();
+    updateComposer();
+  }
 }
 
 // --- Wiring ---------------------------------------------------------------
 
 function init() {
+  introTemplate = document.querySelector(".msg.intro")?.cloneNode(true);
+
   el.photoBtn.addEventListener("click", () => el.photoInput.click());
   el.photoInput.addEventListener("change", () => {
     addFiles(el.photoInput.files);
@@ -819,6 +1169,28 @@ function init() {
     }
   });
 
+  el.conversationsToggle?.addEventListener("click", () => {
+    setSidebarOpen(!el.conversationsPanel.classList.contains("open"));
+  });
+  el.conversationsClose?.addEventListener("click", closeSidebar);
+  el.sidebarBackdrop?.addEventListener("click", closeSidebar);
+  el.newConversation?.addEventListener("click", newConversation);
+  el.archivedToggle?.addEventListener("click", () => {
+    showingArchived = !showingArchived;
+    updateArchivedToggle();
+    void loadConversations();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && el.conversationsPanel.classList.contains("open")) {
+      closeSidebar();
+      el.conversationsToggle?.focus();
+    }
+  });
+  el.deleteDialog?.addEventListener("click", (event) => {
+    // A click on the backdrop targets the dialog itself, not the card.
+    if (event.target === el.deleteDialog) el.deleteDialog.close("cancel");
+  });
+
   applyCopy();
 }
 
@@ -832,6 +1204,7 @@ async function start() {
   init();
   el.app.hidden = false;
   if (el.sessionCheck) el.sessionCheck.hidden = true;
+  void loadConversations();
 }
 
 start();

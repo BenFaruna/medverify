@@ -58,6 +58,7 @@ type Querier interface {
 	// conversation's scan; there is no query that accepts a product or NRN from a
 	// caller in place of a scan.
 	GetConversationByScan(ctx context.Context, scanID uuid.UUID) (Conversation, error)
+	GetConversationSummary(ctx context.Context, arg GetConversationSummaryParams) (GetConversationSummaryRow, error)
 	GetIdempotencyKey(ctx context.Context, arg GetIdempotencyKeyParams) (IdempotencyKey, error)
 	GetProductByNRN(ctx context.Context, nrn *string) (Product, error)
 	GetProductBySourceID(ctx context.Context, sourceID string) (Product, error)
@@ -98,6 +99,12 @@ type Querier interface {
 	ListAPIKeys(ctx context.Context) ([]ListAPIKeysRow, error)
 	ListAPIKeysForClient(ctx context.Context, clientID int64) ([]ListAPIKeysForClientRow, error)
 	ListAllWebhookEndpoints(ctx context.Context) ([]WebhookEndpoint, error)
+	ListArchivedScansBefore(ctx context.Context, arg ListArchivedScansBeforeParams) ([]uuid.UUID, error)
+	// A conversation is a pack: one scan has at most one assistant transcript.
+	// The list is scan-centric so a pack still appears after its transcript TTL
+	// has passed. Title and preview come from stored data only; nothing here calls
+	// a model.
+	ListConversations(ctx context.Context, arg ListConversationsParams) ([]ListConversationsRow, error)
 	ListDeadWebhookDeliveries(ctx context.Context, maxRows int32) ([]ListDeadWebhookDeliveriesRow, error)
 	// Documents that are readable and have not yet been indexed for this model and
 	// this exact file hash. Completed documents drop out, so a crashed backfill
@@ -117,10 +124,11 @@ type Querier interface {
 	ListRAGChunksForProduct(ctx context.Context, arg ListRAGChunksForProductParams) ([]ListRAGChunksForProductRow, error)
 	ListRAGDocumentSections(ctx context.Context, documentID int64) ([]ListRAGDocumentSectionsRow, error)
 	ListRecentSyncRuns(ctx context.Context, rowLimit int32) ([]SyncRun, error)
-	// Queries for phase 12 data retention and erasure. Retention never deletes the
-	// scan row itself: the result, flags, and audit trail stay, while the images
-	// (the personal data) go. Flagged scans keep their images for a longer review
-	// window, which is the documented exception path.
+	// Queries for phase 12 data retention and erasure. An ordinary sweep never
+	// deletes the scan row: the result, flags, and audit trail stay, while the
+	// images (the personal data) go. Flagged scans keep their images for a longer
+	// review window. An archived conversation is the exception: its owner asked for
+	// deletion, so the sweep erases the whole row after the archive window.
 	ListRetentionImages(ctx context.Context, arg ListRetentionImagesParams) ([]ListRetentionImagesRow, error)
 	ListSMPCSections(ctx context.Context, documentID int64) ([]SmpcSection, error)
 	ListSafetyFlagsForScan(ctx context.Context, scanID uuid.UUID) ([]SafetyFlag, error)
@@ -156,6 +164,10 @@ type Querier interface {
 	SearchProductsByName(ctx context.Context, arg SearchProductsByNameParams) ([]SearchProductsByNameRow, error)
 	SearchRAGChunksByText(ctx context.Context, arg SearchRAGChunksByTextParams) ([]SearchRAGChunksByTextRow, error)
 	SearchRAGChunksByVector(ctx context.Context, arg SearchRAGChunksByVectorParams) ([]SearchRAGChunksByVectorRow, error)
+	// Archiving is tenant-scoped in the WHERE clause so a guessed scan id cannot
+	// archive another client's conversation. It never deletes data; the retention
+	// sweep does that after the archive window.
+	SetScanArchived(ctx context.Context, arg SetScanArchivedParams) (int64, error)
 	StartSyncRun(ctx context.Context, startedAt time.Time) (SyncRun, error)
 	TouchAPIKey(ctx context.Context, id int64) error
 	TouchConversation(ctx context.Context, id uuid.UUID) error

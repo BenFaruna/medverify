@@ -69,6 +69,15 @@ func TestScanTablesExistAfterMigrateUp(t *testing.T) {
 		assert.True(t, tableExists(t, databaseURL, table), "table %s should exist", table)
 	}
 
+	// A pack is a conversation: archiving is a soft delete on the scan.
+	assert.True(t, columnExists(t, databaseURL, "scans", "archived_at"),
+		"scans.archived_at should exist after migration 00013")
+
+	// The transcript stores citation display details so a reopened
+	// conversation keeps titles and links.
+	assert.True(t, columnExists(t, databaseURL, "messages", "source_details"),
+		"messages.source_details should exist after migration 00014")
+
 	// Phase 05 stores registry verification on the result row.
 	assert.True(t, columnExists(t, databaseURL, "scan_results", "features"),
 		"scan_results.features should exist after migration 00005")

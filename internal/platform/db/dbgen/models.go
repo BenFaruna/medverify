@@ -98,6 +98,7 @@ type Message struct {
 	Verifier       *string   `json:"verifier"`
 	RefusalReason  *string   `json:"refusal_reason"`
 	CreatedAt      time.Time `json:"created_at"`
+	SourceDetails  []byte    `json:"source_details"`
 }
 
 type Product struct {
@@ -159,6 +160,7 @@ type Scan struct {
 	CompletedAt  *time.Time  `json:"completed_at"`
 	ApiClientID  pgtype.Int8 `json:"api_client_id"`
 	Sandbox      bool        `json:"sandbox"`
+	ArchivedAt   *time.Time  `json:"archived_at"`
 }
 
 type ScanImage struct {

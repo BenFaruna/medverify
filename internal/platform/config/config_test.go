@@ -369,6 +369,7 @@ func TestRetentionDefaultsAndValidation(t *testing.T) {
 	assert.Equal(t, 6*time.Hour, cfg.Retention.SweepInterval)
 	assert.Equal(t, 30, cfg.Retention.ImageDays)
 	assert.Equal(t, 365, cfg.Retention.FlaggedImageDays)
+	assert.Equal(t, 30, cfg.Retention.ArchivedConversationDays)
 	assert.Equal(t, 500, cfg.Retention.BatchSize)
 
 	bad := append(baseEnv(),

@@ -83,11 +83,19 @@ func (f *fixture) conversation(t *testing.T, scanID uuid.UUID, expiresAt time.Ti
 	return id
 }
 
+func (f *fixture) archive(t *testing.T, scanID uuid.UUID, archivedAt time.Time) {
+	t.Helper()
+	_, err := f.pool.Exec(context.Background(),
+		`UPDATE scans SET archived_at = $2 WHERE id = $1`, scanID, archivedAt)
+	require.NoError(t, err)
+}
+
 func retentionOptions() retention.Options {
 	return retention.Options{
-		ImageRetention:        30 * 24 * time.Hour,
-		FlaggedImageRetention: 365 * 24 * time.Hour,
-		BatchSize:             2,
+		ImageRetention:                30 * 24 * time.Hour,
+		FlaggedImageRetention:         365 * 24 * time.Hour,
+		ArchivedConversationRetention: 30 * 24 * time.Hour,
+		BatchSize:                     2,
 	}
 }
 
@@ -144,6 +152,33 @@ func TestSweepDeletesExpiredConversations(t *testing.T) {
 	assertConversationExists(t, fixture.pool, live)
 }
 
+func TestSweepErasesArchivedConversationsAfterTheWindow(t *testing.T) {
+	fixture := newFixture(t)
+	now := time.Now()
+
+	expired := fixture.scan(t, now.Add(-24*time.Hour))
+	fixture.archive(t, expired, now.Add(-31*24*time.Hour))
+	fixture.image(t, expired, 1, "archived-expired.jpg")
+	conversation := fixture.conversation(t, expired, now.Add(time.Hour))
+
+	recent := fixture.scan(t, now.Add(-24*time.Hour))
+	fixture.archive(t, recent, now.Add(-5*24*time.Hour))
+	fixture.image(t, recent, 1, "archived-recent.jpg")
+
+	report, err := fixture.sweeper.Sweep(context.Background(), retentionOptions(), now)
+	require.NoError(t, err)
+	assert.Equal(t, 1, report.ArchivedDeleted)
+	assert.Zero(t, report.FailedDeletes)
+
+	assertScanGone(t, fixture.pool, expired)
+	assertConversationGone(t, fixture.pool, conversation)
+	assert.NotContains(t, fixture.objects.Objects, "archived-expired.jpg")
+
+	// An archived conversation inside the grace window stays restorable.
+	assertScanExists(t, fixture.pool, recent)
+	assert.Contains(t, fixture.objects.Objects, "archived-recent.jpg")
+}
+
 func TestSweepKeepsRowsWhenObjectDeletionFails(t *testing.T) {
 	fixture := newFixture(t)
 	now := time.Now()
@@ -192,8 +227,16 @@ func TestSweepRejectsABadPolicy(t *testing.T) {
 	fixture := newFixture(t)
 
 	_, err := fixture.sweeper.Sweep(context.Background(), retention.Options{
-		ImageRetention:        365 * 24 * time.Hour,
-		FlaggedImageRetention: 24 * time.Hour,
+		ImageRetention:                365 * 24 * time.Hour,
+		FlaggedImageRetention:         24 * time.Hour,
+		ArchivedConversationRetention: 30 * 24 * time.Hour,
+	}, time.Now())
+	assert.Error(t, err)
+
+	_, err = fixture.sweeper.Sweep(context.Background(), retention.Options{
+		ImageRetention:                24 * time.Hour,
+		FlaggedImageRetention:         48 * time.Hour,
+		ArchivedConversationRetention: 0,
 	}, time.Now())
 	assert.Error(t, err)
 }
