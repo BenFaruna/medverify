@@ -349,12 +349,12 @@ select {
   z-index: 30;
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
+  gap: 0.75rem;
   width: min(20rem, 86vw);
   padding: 1rem;
   padding-top: calc(1rem + env(safe-area-inset-top, 0px));
   padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-  background: var(--surface);
+  background: var(--surface-2);
   border-right: 1px solid var(--line);
   box-shadow: var(--shadow-md);
   visibility: hidden;
@@ -372,13 +372,16 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--line);
 }
 
 .conversations-head h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .conversations-close {
@@ -441,39 +444,45 @@ select {
 .conversation-list {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.5rem;
   flex: 1;
   min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: 0 0.1rem 0 0;
   list-style: none;
   overflow-y: auto;
   scrollbar-width: thin;
 }
 
 .conversation-item {
-  padding: 0.45rem 0.5rem 0.4rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  position: relative;
+  padding: 0.55rem 0.6rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease, background 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .conversation-item:hover {
-  background: var(--surface-2);
+  border-color: var(--line-strong);
 }
 
 .conversation-item.active {
   background: var(--accent-soft);
   border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .conversation-select {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.1rem;
+  gap: 0.15rem;
   width: 100%;
   min-height: 0;
-  padding: 0.2rem 0.15rem;
+  padding: 0.15rem 0.1rem 0.4rem;
   border: 0;
   background: transparent;
   color: inherit;
@@ -485,39 +494,43 @@ select {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   font-weight: 600;
+  line-height: 1.3;
 }
 
 .conversation-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   color: var(--ink-muted);
-  font-size: 0.73rem;
+  font-size: 0.72rem;
+  line-height: 1.3;
 }
 
 .conversation-actions {
   display: flex;
-  gap: 0.35rem;
-  margin-top: 0.3rem;
+  gap: 0.3rem;
+  padding-top: 0.4rem;
+  border-top: 1px dashed var(--line);
 }
 
 .conversation-action {
-  min-height: 30px;
-  padding: 0.15rem 0.55rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
+  min-height: 28px;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
   color: var(--ink-muted);
   font-size: 0.72rem;
 }
 
 .conversation-action:hover {
-  border-color: var(--accent);
   color: var(--accent);
   background: var(--accent-soft);
 }
 
 .conversation-action.danger:hover {
-  border-color: var(--flag-line);
   color: var(--flag-line);
   background: var(--flag-bg);
 }
@@ -530,17 +543,28 @@ select {
   margin: 0;
 }
 
-/* On a narrow phone the header already carries Account and Settings, so the
-   conversations control keeps its icon and drops the label. It still has an
-   aria-label, and the panel heading names the section. */
-@media (max-width: 37.99rem) {
-  .conversations-toggle {
-    width: 40px;
-    padding: 0;
+/* On a narrow phone the header keeps one icon per control so the brand and the
+   navigation do not compete for width. Every control still has an accessible
+   name, because its label moves to aria-label rather than disappearing. */
+@media (max-width: 39.99rem) {
+  .tagline {
+    display: none;
   }
 
-  .conversations-toggle span {
+  .brand h1 {
+    white-space: nowrap;
+  }
+
+  .header-actions .nav-label {
     display: none;
+  }
+
+  .header-actions .pill-link,
+  .header-actions .conversations-toggle,
+  .header-actions .settings summary {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
   }
 }
 
@@ -560,7 +584,7 @@ select {
     padding-top: 1rem;
   }
 
-  .conversations-toggle,
+  .header-actions .conversations-toggle,
   .conversations-close {
     display: none;
   }
@@ -673,6 +697,8 @@ select {
 
 .msg.intro {
   max-width: 100%;
+  /* The intro is the first meaningful paint; do not begin it transparent. */
+  animation: none;
 }
 
 .intro .bubble {
