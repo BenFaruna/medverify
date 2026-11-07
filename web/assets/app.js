@@ -69,6 +69,8 @@ const el = {
   conversationEmpty: document.getElementById("conversation-empty"),
   conversationError: document.getElementById("conversation-error"),
   sidebarBackdrop: document.getElementById("sidebar-backdrop"),
+  deleteDialog: document.getElementById("delete-dialog"),
+  deleteDialogBody: document.getElementById("delete-dialog-body"),
 };
 
 function t(key, params) {
@@ -581,18 +583,44 @@ function appendResult(view) {
   lastResultContainer = container;
 }
 
+// Shared by live answers and replayed transcripts so a citation keeps its
+// label, title, and link after the conversation is reopened.
+function appendSources(bubble, sources) {
+  if (!Array.isArray(sources) || sources.length === 0) return;
+
+  const citations = text("div", "citations");
+  citations.append(text("p", null, t("sources")));
+  const list = document.createElement("ul");
+  for (const source of sources) {
+    if (!source || typeof source !== "object") continue;
+    const item = document.createElement("li");
+    const label = [source.label, source.title || source.kind || source.id]
+      .filter(Boolean)
+      .join(": ");
+    if (source.url) {
+      const link = document.createElement("a");
+      link.href = source.url;
+      link.rel = "noopener noreferrer";
+      link.target = "_blank";
+      link.textContent = label || t("sourceDocument");
+      item.append(link);
+    } else {
+      item.textContent = label || t("sourceDocument");
+    }
+    list.append(item);
+  }
+  if (list.childElementCount > 0) {
+    citations.append(list);
+    bubble.append(citations);
+  }
+}
+
 // --- Stored conversation --------------------------------------------------
 
 function addStoredAnswer(message) {
   const { bubble } = addMessage("assistant");
   bubble.append(text("p", "answer-text", message.content));
-
-  if (Array.isArray(message.sources) && message.sources.length > 0) {
-    const citations = text("div", "citations");
-    citations.append(text("p", null, t("sources")));
-    citations.append(text("p", null, message.sources.join(", ")));
-    bubble.append(citations);
-  }
+  appendSources(bubble, message.source_details);
 }
 
 // Replays the saved transcript in turn order. The result card is rendered
@@ -708,29 +736,7 @@ function showAnswer(pending, answer) {
   const body = text("p", "answer-text", answer.answer);
   if (answer.fallback || !answer.verified) body.classList.add("fixed");
   pending.bubble.append(body);
-
-  if (Array.isArray(answer.sources) && answer.sources.length > 0) {
-    const citations = text("div", "citations");
-    citations.append(text("p", null, t("sources")));
-    const list = document.createElement("ul");
-    for (const source of answer.sources) {
-      const item = document.createElement("li");
-      const label = `${source.label}: ${source.title || source.kind}`;
-      if (source.url) {
-        const link = document.createElement("a");
-        link.href = source.url;
-        link.rel = "noopener noreferrer";
-        link.target = "_blank";
-        link.textContent = label;
-        item.append(link);
-      } else {
-        item.textContent = label;
-      }
-      list.append(item);
-    }
-    citations.append(list);
-    pending.bubble.append(citations);
-  }
+  appendSources(pending.bubble, answer.sources);
   scrollToEnd();
 }
 
@@ -1041,8 +1047,35 @@ async function setConversationArchived(conversation, archived) {
   }
 }
 
+function conversationTitle(conversation) {
+  return conversation.title?.trim() || t("untitledConversation");
+}
+
+// A native dialog keeps focus inside the confirmation, supports Escape, and
+// reads as a normal modal to assistive technology. The window.confirm fallback
+// is only for a browser without <dialog>.
+function askDeleteConversation(conversation) {
+  const dialog = el.deleteDialog;
+  if (!dialog || typeof dialog.showModal !== "function") {
+    return Promise.resolve(window.confirm(t("confirmDeleteConversation")));
+  }
+
+  el.deleteDialogBody.textContent = t("deleteDialogBody", {
+    title: conversationTitle(conversation),
+  });
+  dialog.returnValue = "";
+  return new Promise((resolve) => {
+    const onClose = () => {
+      dialog.removeEventListener("close", onClose);
+      resolve(dialog.returnValue === "confirm");
+    };
+    dialog.addEventListener("close", onClose);
+    dialog.showModal();
+  });
+}
+
 async function deleteConversation(conversation) {
-  if (!window.confirm(t("confirmDeleteConversation"))) return;
+  if (!(await askDeleteConversation(conversation))) return;
   try {
     await api(`/v1/conversations/${conversation.id}`, { method: "DELETE" });
     if (conversation.id === currentScanId) {
@@ -1152,6 +1185,10 @@ function init() {
       closeSidebar();
       el.conversationsToggle?.focus();
     }
+  });
+  el.deleteDialog?.addEventListener("click", (event) => {
+    // A click on the backdrop targets the dialog itself, not the card.
+    if (event.target === el.deleteDialog) el.deleteDialog.close("cancel");
   });
 
   applyCopy();

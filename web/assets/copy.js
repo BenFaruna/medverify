@@ -29,6 +29,10 @@ export const COPY = {
     deleteConversation: "Delete",
     confirmDeleteConversation:
       "Delete this conversation for good? This cannot be undone.",
+    deleteDialogTitle: "Delete this conversation?",
+    deleteDialogBody:
+      "This erases “{title}” and its messages. This cannot be undone.",
+    cancel: "Cancel",
     loadingConversation: "Loading this pack…",
     archivedReadOnly:
       "This conversation is archived. Restore it to ask more questions.",
@@ -162,6 +166,10 @@ export const COPY = {
     deleteConversation: "Delete",
     confirmDeleteConversation:
       "Delete this conversation finish? You no go fit bring am back.",
+    deleteDialogTitle: "Delete this conversation?",
+    deleteDialogBody:
+      "This go erase “{title}” and im messages. You no go fit bring am back.",
+    cancel: "Cancel",
     loadingConversation: "We dey load this pack…",
     archivedReadOnly:
       "This conversation dey archived. Restore am before you ask more questions.",

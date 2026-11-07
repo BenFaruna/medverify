@@ -194,6 +194,19 @@
       </div>
     </div>
 
+    <dialog id="delete-dialog" class="modal" aria-labelledby="delete-dialog-title">
+      <form method="dialog" class="modal-card">
+        <h2 id="delete-dialog-title" data-copy="deleteDialogTitle">Delete this conversation?</h2>
+        <p id="delete-dialog-body" class="hint" data-copy="deleteDialogBody">
+          This erases the pack and its messages. This cannot be undone.
+        </p>
+        <div class="modal-actions">
+          <button type="submit" value="cancel" class="btn ghost" data-copy="cancel">Cancel</button>
+          <button type="submit" value="confirm" class="btn danger" data-copy="deleteConversation">Delete</button>
+        </div>
+      </form>
+    </dialog>
+
     <noscript>
       <p class="noscript" data-copy="noscript">This page needs JavaScript to upload photos.</p>
     </noscript>
