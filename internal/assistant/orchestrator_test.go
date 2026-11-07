@@ -70,6 +70,74 @@ func TestOrchestratorRunsToolsAndSubmitsACitedAnswer(t *testing.T) {
 	}
 }
 
+func TestDefaultLimitsKeepTurnsShort(t *testing.T) {
+	t.Parallel()
+	limits := DefaultLimits()
+	if limits.MaxSteps != 5 {
+		t.Fatalf("MaxSteps = %d, want 5", limits.MaxSteps)
+	}
+	if limits.MaxToolCalls < limits.MaxSteps {
+		t.Fatalf("MaxToolCalls = %d, want at least one per step", limits.MaxToolCalls)
+	}
+}
+
+func TestOrchestratorCanSearchTheLeafletMoreThanOnce(t *testing.T) {
+	searcher := successSearcher()
+	client := llm.NewFake(
+		toolCall("search-1", ToolSearchLeaflet, `{"query":"used for"}`),
+		toolCall("search-2", ToolSearchLeaflet, `{"query":"storage"}`),
+		submitAnswer(`{"not_found":false,"claims":[{"text":"Keep out of reach of children.","source_ids":["leaflet:9"]}]}`),
+		supportAll(),
+	)
+	catalog, _ := LoadTemplates(DefaultLanguage)
+	turn, err := orchestratorFor(client, searcher).Answer(context.Background(), AnswerRequest{
+		Session: testSession(), Row: DefaultPolicy().Decide(IntentGeneral),
+		Question: "What should I know about this medicine?", Catalog: catalog,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !turn.Verification.Allowed {
+		t.Fatalf("turn = %#v", turn)
+	}
+	if turn.Steps != 3 || turn.ToolCalls != 2 {
+		t.Fatalf("steps = %d, tool calls = %d", turn.Steps, turn.ToolCalls)
+	}
+	if len(searcher.requests) != 2 {
+		t.Fatalf("searches = %d, want 2", len(searcher.requests))
+	}
+	if len(turn.ToolLogs) != 2 {
+		t.Fatalf("tool logs = %#v", turn.ToolLogs)
+	}
+}
+
+func TestOrchestratorRunsSeveralToolCallsFromOneStep(t *testing.T) {
+	searcher := successSearcher()
+	client := llm.NewFake(
+		llm.FakeResponse{Response: llm.Response{ToolCalls: []llm.ToolCall{
+			{ID: "search-1", Name: ToolSearchLeaflet, Input: json.RawMessage(`{"query":"used for"}`)},
+			{ID: "search-2", Name: ToolSearchLeaflet, Input: json.RawMessage(`{"query":"storage"}`)},
+		}}},
+		submitAnswer(`{"not_found":false,"claims":[{"text":"Keep out of reach of children.","source_ids":["leaflet:9"]}]}`),
+		supportAll(),
+	)
+	catalog, _ := LoadTemplates(DefaultLanguage)
+	turn, err := orchestratorFor(client, searcher).Answer(context.Background(), AnswerRequest{
+		Session: testSession(), Row: DefaultPolicy().Decide(IntentGeneral),
+		Question: "What should I know about this medicine?", Catalog: catalog,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !turn.Verification.Allowed {
+		t.Fatalf("turn = %#v", turn)
+	}
+	if turn.Steps != 2 || turn.ToolCalls != 2 || len(searcher.requests) != 2 {
+		t.Fatalf("steps = %d, tool calls = %d, searches = %d",
+			turn.Steps, turn.ToolCalls, len(searcher.requests))
+	}
+}
+
 func TestOrchestratorStopsAtTheStepLimit(t *testing.T) {
 	client := llm.NewFake(toolCall("search-1", ToolSearchLeaflet, `{"query":"children"}`))
 	orchestrator := orchestratorFor(client, successSearcher())

@@ -56,7 +56,7 @@ func TestLoadFromValidEnvironment(t *testing.T) {
 	assert.Equal(t, 15.0, cfg.Vision.OutputPricePerMToken)
 
 	assert.Equal(t, "fake", cfg.Assistant.Provider)
-	assert.Equal(t, 4, cfg.Assistant.MaxSteps)
+	assert.Equal(t, 5, cfg.Assistant.MaxSteps)
 	assert.Equal(t, 6, cfg.Assistant.MaxTurns)
 	assert.Equal(t, []string{"en"}, cfg.Assistant.Languages)
 

@@ -18,9 +18,11 @@ type Limits struct {
 	MaxToolCalls    int
 }
 
-// DefaultLimits are the phase 09 starting values.
+// DefaultLimits keep a turn short enough to stay grounded in a handful of
+// leaflet passages. Five steps leaves room for a few targeted searches and the
+// final submission without inviting a long research loop.
 func DefaultLimits() Limits {
-	return Limits{MaxSteps: 4, MaxOutputTokens: 4096, MaxToolCalls: 8}
+	return Limits{MaxSteps: 5, MaxOutputTokens: 4096, MaxToolCalls: 10}
 }
 
 // ToolLog is one audited tool invocation.
