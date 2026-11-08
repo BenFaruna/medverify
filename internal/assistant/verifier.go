@@ -3,6 +3,7 @@ package assistant
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -35,6 +36,14 @@ const supportToolName = "check_support"
 
 var numberPattern = regexp.MustCompile(`\d+(?:[.,]\d+)?`)
 
+// Support-check outcomes that are not a provider failure. Keeping them apart
+// from support_check_failed makes the stored verifier reason say whether the
+// answer was rejected as unsupported or the check itself was incomplete.
+var (
+	errUnsupportedClaim  = errors.New("claim is not supported")
+	errIncompleteSupport = errors.New("support check is incomplete")
+)
+
 // Verifier applies code rules and a second-pass support check. Any failure
 // leads to a fixed fallback, never a repair attempt.
 type Verifier struct {
@@ -43,9 +52,13 @@ type Verifier struct {
 	MaxTokens int
 }
 
-// NewVerifier builds a verifier.
+// NewVerifier builds a verifier. The support check is a second model call, and
+// a small reasoning model can spend well over 512 tokens on its internal
+// reasoning for a multi-claim answer. A tight budget truncates that reasoning
+// before the tool call is emitted, which used to look like an unsupported
+// answer. The default leaves room for a normal multi-claim turn.
 func NewVerifier(client llm.Client, prompt string) *Verifier {
-	return &Verifier{Client: client, Prompt: prompt, MaxTokens: 512}
+	return &Verifier{Client: client, Prompt: prompt, MaxTokens: 4096}
 }
 
 // Verify checks a draft against the citations collected this turn.
@@ -88,7 +101,14 @@ func (v *Verifier) Verify(ctx context.Context, draft Draft, citations map[string
 		return Verification{Reason: "support_check_unavailable", Checked: len(draft.Claims)}
 	}
 	if err := v.supportCheck(ctx, draft.Claims, citations); err != nil {
-		return Verification{Reason: "support_check_failed", Checked: len(draft.Claims)}
+		reason := "support_check_failed"
+		switch {
+		case errors.Is(err, errUnsupportedClaim):
+			reason = "unsupported_claim"
+		case errors.Is(err, errIncompleteSupport):
+			reason = "support_check_incomplete"
+		}
+		return Verification{Reason: reason, Checked: len(draft.Claims)}
 	}
 	return Verification{Allowed: true, Reason: "ok", Checked: len(draft.Claims)}
 }
@@ -143,27 +163,28 @@ func (v *Verifier) supportCheck(ctx context.Context, claims []Claim, citations m
 			continue
 		}
 		if err := json.Unmarshal(call.Input, &decoded); err != nil {
-			return fmt.Errorf("assistant: malformed support result: %w", err)
+			return fmt.Errorf("%w: malformed support result", errIncompleteSupport)
 		}
 		found = true
 		break
 	}
 	if !found {
 		if err := json.Unmarshal([]byte(strings.TrimSpace(response.Text)), &decoded); err != nil {
-			return fmt.Errorf("assistant: support check returned no tool call")
+			return fmt.Errorf("%w: no check_support tool call", errIncompleteSupport)
 		}
 	}
 	if len(decoded.Results) != len(claims) {
-		return fmt.Errorf("assistant: support check returned %d results for %d claims", len(decoded.Results), len(claims))
+		return fmt.Errorf("%w: got %d results for %d claims",
+			errIncompleteSupport, len(decoded.Results), len(claims))
 	}
 	seen := make(map[int]bool, len(claims))
 	for _, result := range decoded.Results {
 		if result.Index < 0 || result.Index >= len(claims) || seen[result.Index] {
-			return fmt.Errorf("assistant: support check returned an invalid index")
+			return fmt.Errorf("%w: invalid result index", errIncompleteSupport)
 		}
 		seen[result.Index] = true
 		if !result.Supported {
-			return fmt.Errorf("assistant: claim %d is unsupported", result.Index)
+			return fmt.Errorf("%w: claim %d", errUnsupportedClaim, result.Index)
 		}
 	}
 	return nil

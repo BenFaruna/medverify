@@ -93,7 +93,7 @@ func TestVerifierSupportCheckFailureLeadsToFallback(t *testing.T) {
 	result := verifier.Verify(context.Background(), Draft{Claims: []Claim{{
 		Text: "Do not take more than 4000 mg in 24 hours.", SourceIDs: []string{"leaflet:1"},
 	}}}, citationMap())
-	if result.Allowed || result.Reason != "support_check_failed" {
+	if result.Allowed || result.Reason != "unsupported_claim" {
 		t.Fatalf("result = %#v", result)
 	}
 }
@@ -108,8 +108,28 @@ func TestVerifierSupportCheckMalformedFailsClosed(t *testing.T) {
 		{Text: "Do not take more than 4000 mg in 24 hours.", SourceIDs: []string{"leaflet:1"}},
 		{Text: "Keep out of reach of children.", SourceIDs: []string{"leaflet:1"}},
 	}}, citationMap())
-	if result.Allowed || result.Reason != "support_check_failed" {
+	if result.Allowed || result.Reason != "support_check_incomplete" {
 		t.Fatalf("a missing result must fail closed: %#v", result)
+	}
+}
+
+// A reasoning model needs room to finish its internal reasoning before it can
+// emit the check_support tool call. The old 512-token budget cut it off and
+// looked like an unsupported claim.
+func TestVerifierLeavesRoomForTheSmallModelsReasoning(t *testing.T) {
+	verifier := NewVerifier(supportedFake(), "prompt")
+	if verifier.MaxTokens < 4096 {
+		t.Fatalf("MaxTokens = %d, want at least 4096", verifier.MaxTokens)
+	}
+}
+
+func TestVerifierProviderErrorIsDistinctFromAnUnsupportedClaim(t *testing.T) {
+	verifier := NewVerifier(llm.NewFake(llm.FakeResponse{Err: context.DeadlineExceeded}), "prompt")
+	result := verifier.Verify(context.Background(), Draft{Claims: []Claim{{
+		Text: "Do not take more than 4000 mg in 24 hours.", SourceIDs: []string{"leaflet:1"},
+	}}}, citationMap())
+	if result.Allowed || result.Reason != "support_check_failed" {
+		t.Fatalf("result = %#v", result)
 	}
 }
 

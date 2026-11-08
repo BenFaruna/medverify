@@ -261,20 +261,21 @@ type Embeddings struct {
 // small model; the orchestrator uses the strong model. Model identifiers are
 // pinned values supplied by the operator.
 type Assistant struct {
-	Provider         string
-	Model            string
-	SmallModel       string
-	APIKey           string
-	BaseURL          string
-	MaxTokens        int
-	Timeout          time.Duration
-	MaxSteps         int
-	MaxOutputTokens  int
-	MaxToolCalls     int
-	MaxTurns         int
-	ConversationTTL  time.Duration
-	MaxQuestionBytes int
-	Languages        []string
+	Provider          string
+	Model             string
+	SmallModel        string
+	APIKey            string
+	BaseURL           string
+	MaxTokens         int
+	VerifierMaxTokens int
+	Timeout           time.Duration
+	MaxSteps          int
+	MaxOutputTokens   int
+	MaxToolCalls      int
+	MaxTurns          int
+	ConversationTTL   time.Duration
+	MaxQuestionBytes  int
+	Languages         []string
 }
 
 // Scan holds upload and extraction limits.
@@ -450,20 +451,21 @@ func LoadFrom(environ []string) (Config, error) {
 			BatchSize:                l.positiveInt("RETENTION_BATCH_SIZE", 500),
 		},
 		Assistant: Assistant{
-			Provider:         l.oneOf("ASSISTANT_LLM_PROVIDER", "fake", "fake", "claude", "openai"),
-			Model:            l.str("ASSISTANT_MODEL", ""),
-			SmallModel:       l.str("ASSISTANT_SMALL_MODEL", ""),
-			APIKey:           l.str("ASSISTANT_API_KEY", ""),
-			BaseURL:          l.str("ASSISTANT_BASE_URL", ""),
-			MaxTokens:        l.positiveInt("ASSISTANT_MAX_TOKENS", 1024),
-			Timeout:          l.duration("ASSISTANT_TIMEOUT", 30*time.Second),
-			MaxSteps:         l.positiveInt("ASSISTANT_MAX_STEPS", 5),
-			MaxOutputTokens:  l.positiveInt("ASSISTANT_MAX_OUTPUT_TOKENS", 4096),
-			MaxToolCalls:     l.positiveInt("ASSISTANT_MAX_TOOL_CALLS", 10),
-			MaxTurns:         l.positiveInt("ASSISTANT_MAX_TURNS", 6),
-			ConversationTTL:  l.duration("ASSISTANT_CONVERSATION_TTL", 24*time.Hour),
-			MaxQuestionBytes: l.positiveInt("ASSISTANT_MAX_QUESTION_BYTES", 1000),
-			Languages:        l.csv("ASSISTANT_LANGUAGES", "en"),
+			Provider:          l.oneOf("ASSISTANT_LLM_PROVIDER", "fake", "fake", "claude", "openai"),
+			Model:             l.str("ASSISTANT_MODEL", ""),
+			SmallModel:        l.str("ASSISTANT_SMALL_MODEL", ""),
+			APIKey:            l.str("ASSISTANT_API_KEY", ""),
+			BaseURL:           l.str("ASSISTANT_BASE_URL", ""),
+			MaxTokens:         l.positiveInt("ASSISTANT_MAX_TOKENS", 1024),
+			VerifierMaxTokens: l.positiveInt("ASSISTANT_VERIFIER_MAX_TOKENS", 4096),
+			Timeout:           l.duration("ASSISTANT_TIMEOUT", 30*time.Second),
+			MaxSteps:          l.positiveInt("ASSISTANT_MAX_STEPS", 5),
+			MaxOutputTokens:   l.positiveInt("ASSISTANT_MAX_OUTPUT_TOKENS", 4096),
+			MaxToolCalls:      l.positiveInt("ASSISTANT_MAX_TOOL_CALLS", 10),
+			MaxTurns:          l.positiveInt("ASSISTANT_MAX_TURNS", 6),
+			ConversationTTL:   l.duration("ASSISTANT_CONVERSATION_TTL", 24*time.Hour),
+			MaxQuestionBytes:  l.positiveInt("ASSISTANT_MAX_QUESTION_BYTES", 1000),
+			Languages:         l.csv("ASSISTANT_LANGUAGES", "en"),
 		},
 		Vision: Vision{
 			Provider:                l.oneOf("VISION_PROVIDER", "fake", "fake", "claude", "openai"),
