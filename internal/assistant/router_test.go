@@ -85,6 +85,16 @@ func TestRouterAcceptsAGeneralMedicineQuestion(t *testing.T) {
 	}
 }
 
+// A small reasoning model can spend most of a small budget on internal
+// reasoning before it emits the route tool call. A truncated route used to be
+// read as "unknown", so the budget must leave room for it.
+func TestRouterLeavesRoomForTheSmallModelsReasoning(t *testing.T) {
+	router := NewRouter(llm.NewFakeTools(), "prompt", []string{"en"})
+	if router.MaxTokens < 1024 {
+		t.Fatalf("MaxTokens = %d, want at least 1024", router.MaxTokens)
+	}
+}
+
 func TestRouterNeverPutsQuestionInToolCall(t *testing.T) {
 	fake := llm.NewFakeTools(llm.ToolCall{
 		ID: "route-1", Name: routeToolName,

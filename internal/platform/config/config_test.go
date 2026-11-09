@@ -58,6 +58,7 @@ func TestLoadFromValidEnvironment(t *testing.T) {
 	assert.Equal(t, "fake", cfg.Assistant.Provider)
 	assert.Equal(t, 5, cfg.Assistant.MaxSteps)
 	assert.Equal(t, 4096, cfg.Assistant.VerifierMaxTokens)
+	assert.Equal(t, 1024, cfg.Assistant.RouterMaxTokens)
 	assert.Equal(t, 6, cfg.Assistant.MaxTurns)
 	assert.Equal(t, []string{"en"}, cfg.Assistant.Languages)
 

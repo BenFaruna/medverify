@@ -268,6 +268,7 @@ type Assistant struct {
 	BaseURL           string
 	MaxTokens         int
 	VerifierMaxTokens int
+	RouterMaxTokens   int
 	Timeout           time.Duration
 	MaxSteps          int
 	MaxOutputTokens   int
@@ -458,6 +459,7 @@ func LoadFrom(environ []string) (Config, error) {
 			BaseURL:           l.str("ASSISTANT_BASE_URL", ""),
 			MaxTokens:         l.positiveInt("ASSISTANT_MAX_TOKENS", 1024),
 			VerifierMaxTokens: l.positiveInt("ASSISTANT_VERIFIER_MAX_TOKENS", 4096),
+			RouterMaxTokens:   l.positiveInt("ASSISTANT_ROUTER_MAX_TOKENS", 1024),
 			Timeout:           l.duration("ASSISTANT_TIMEOUT", 30*time.Second),
 			MaxSteps:          l.positiveInt("ASSISTANT_MAX_STEPS", 5),
 			MaxOutputTokens:   l.positiveInt("ASSISTANT_MAX_OUTPUT_TOKENS", 4096),

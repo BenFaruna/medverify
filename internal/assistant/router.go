@@ -30,12 +30,15 @@ type Router struct {
 	MaxTokens   int
 }
 
-// NewRouter builds a router with safe defaults.
+// NewRouter builds a router with safe defaults. The budget matches the
+// verifier: a small reasoning model can spend most of a small budget on its
+// internal reasoning before it emits the route tool call, and a truncated
+// route would misclassify a valid question as unknown.
 func NewRouter(client llm.Client, prompt string, languages []string) *Router {
 	if len(languages) == 0 {
 		languages = []string{DefaultLanguage}
 	}
-	return &Router{Client: client, Prompt: prompt, Languages: languages, DefaultLang: languages[0], MaxTokens: 256}
+	return &Router{Client: client, Prompt: prompt, Languages: languages, DefaultLang: languages[0], MaxTokens: 1024}
 }
 
 // leafletPattern matches the ways a person names the leaflet in a question. It

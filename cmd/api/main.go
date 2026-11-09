@@ -258,6 +258,7 @@ func buildAssistant(cfg config.Config, pool *pgxpool.Pool, objects storage.Store
 	searcher := ragSearcher{store: ragStore, embedder: embedder}
 
 	router := assistant.NewRouter(small, prompts.Router, cfg.Assistant.Languages)
+	router.MaxTokens = cfg.Assistant.RouterMaxTokens
 	verifier := assistant.NewVerifier(small, prompts.Verifier)
 	verifier.MaxTokens = cfg.Assistant.VerifierMaxTokens
 	limits := assistant.Limits{
