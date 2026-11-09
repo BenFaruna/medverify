@@ -59,7 +59,12 @@ test: ## Unit tests with the race detector
 
 .PHONY: test-integration
 test-integration: ## Integration tests (needs Docker)
-	$(GO) test -race -tags=integration ./...
+	@if docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep -q rootless; then \
+		echo "rootless Docker: disabling the testcontainers reaper (it cannot bind its port)"; \
+		TESTCONTAINERS_RYUK_DISABLED=true $(GO) test -race -tags=integration ./...; \
+	else \
+		$(GO) test -race -tags=integration ./...; \
+	fi
 
 .PHONY: cover
 cover: ## Unit test coverage report

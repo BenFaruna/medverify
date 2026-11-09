@@ -191,7 +191,7 @@ govulncheck.
 | The chat page bounces to `/login` | That is the gate working. Sign in; the `next` parameter returns you to the page you asked for. |
 | The `api` container exits mentioning `serve web client` | `WEB_DIR` points at a missing directory. Keep the default (the image ships `/app/web`) or set `WEB_DIR=` to serve the API only. |
 | `connection refused` on 5432 or 9000 while running the binaries | Start the containers first: `docker compose up -d postgres storage`. |
-| Integration tests cannot start containers on rootless Docker | `TESTCONTAINERS_RYUK_DISABLED=true make test-integration`. Test containers are still removed by their cleanup hooks. |
+| Integration tests cannot start containers on rootless Docker | `make test-integration` detects rootless Docker and disables the reaper itself; when calling `go test` directly, set `TESTCONTAINERS_RYUK_DISABLED=true`. Test containers are still removed by their cleanup hooks. |
 | You want a clean database and bucket | `make clean` deletes the volumes; the next `make run` migrates from scratch. It is destructive, so use it only for local data. |
 
 Target: a healthy stack from a clean clone in under 15 minutes, including image
@@ -367,6 +367,7 @@ and gitleaks.
 CI never calls a real vision or language model provider.
 
 On a rootless Docker daemon, testcontainers' reaper cannot bind its random
-port. Run integration tests with `TESTCONTAINERS_RYUK_DISABLED=true make
-test-integration`; test containers are still terminated by their cleanup
-hooks.
+port. `make test-integration` detects rootless Docker and sets
+`TESTCONTAINERS_RYUK_DISABLED=true` for the run; test containers are still
+terminated by their cleanup hooks. Set that variable yourself only when
+invoking `go test -tags=integration` directly.
