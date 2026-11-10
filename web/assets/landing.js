@@ -26,6 +26,12 @@ async function applySession() {
     node.hidden = true;
   }
 
+  // The primary header action becomes "Open chats", so the separate sign-in
+  // link (and the duplicate footer link) would only repeat the same route.
+  for (const node of document.querySelectorAll("[data-signed-in-hide]")) {
+    node.hidden = true;
+  }
+
   document.documentElement.dataset.session = "signed-in";
 }
 

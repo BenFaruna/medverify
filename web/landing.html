@@ -47,13 +47,12 @@
         </nav>
 
         <div class="landing-actions">
+          <a class="landing-signin" href="/login" data-signed-in-hide>Sign in</a>
           <a
-            class="landing-signin"
-            href="/login"
-            data-signed-in-href="/chat"
+            class="btn primary"
+            href="/chat"
             data-signed-in-label="Open chats"
-          >Sign in</a>
-          <a class="btn primary" href="/chat">Check a pack</a>
+          >Check a pack</a>
         </div>
       </div>
     </header>
@@ -272,12 +271,8 @@
 
         <nav class="footer-nav" aria-label="Footer">
           <a href="#how">How it works</a>
-          <a href="/chat">Check a pack</a>
-          <a
-            href="/login"
-            data-signed-in-href="/chat"
-            data-signed-in-label="Open chats"
-          >Sign in</a>
+          <a href="/chat" data-signed-in-label="Open chats">Check a pack</a>
+          <a href="/login" data-signed-in-hide>Sign in</a>
           <a
             href="/register"
             data-signed-in-href="/settings"
