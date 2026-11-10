@@ -1814,3 +1814,730 @@ code {
     padding-inline: 1.7rem;
   }
 }
+
+/* --- Landing page ------------------------------------------------------- */
+/* The public page is deliberately not a product tour. It answers three
+   questions in order: what is this, how does it work, and what will it never
+   pretend to know. */
+
+.landing-page {
+  --landing-max: 74rem;
+  background:
+    radial-gradient(1200px 620px at 10% -12%, rgba(181, 84, 47, 0.1), transparent 62%),
+    radial-gradient(950px 540px at 96% 0%, rgba(31, 92, 70, 0.1), transparent 62%),
+    var(--page);
+}
+
+@media (prefers-color-scheme: dark) {
+  .landing-page {
+    background:
+      radial-gradient(1200px 620px at 10% -12%, rgba(227, 146, 110, 0.07), transparent 62%),
+      radial-gradient(950px 540px at 96% 0%, rgba(130, 205, 168, 0.07), transparent 62%),
+      var(--page);
+  }
+}
+
+.landing-header {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.landing-header-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: var(--landing-max);
+  margin: 0 auto;
+  padding: 0.75rem 1.15rem;
+  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+}
+
+.landing-header .brand {
+  margin-right: auto;
+  flex: 0 1 auto;
+}
+
+.landing-nav {
+  display: none;
+  align-items: center;
+  gap: 1.5rem;
+  margin-right: 0.75rem;
+}
+
+.landing-nav a {
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.landing-nav a:hover {
+  color: var(--ink);
+}
+
+.landing-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: none;
+}
+
+.landing-actions .btn.primary {
+  min-height: 40px;
+  padding: 0 1rem;
+  font-size: 0.84rem;
+}
+
+.landing-signin {
+  color: var(--ink);
+  font-size: 0.84rem;
+  text-decoration: none;
+  padding: 0.4rem 0.2rem;
+  transition: color 0.15s ease;
+}
+
+.landing-signin:hover {
+  color: var(--clay);
+}
+
+@media (min-width: 60rem) {
+  .landing-header-inner {
+    padding-inline: 1.7rem;
+  }
+
+  .landing-nav {
+    display: flex;
+  }
+}
+
+/* Keep the full wordmark on a phone. The two account links stay reachable,
+   but give up some padding before the brand is allowed to truncate. */
+@media (max-width: 30rem) {
+  .landing-header-inner {
+    gap: 0.5rem;
+    padding-inline: 0.85rem;
+  }
+
+  .landing-header .brand {
+    gap: 0.55rem;
+  }
+
+  .landing-header .brand-mark {
+    width: 2.2rem;
+    height: 2.2rem;
+    border-radius: 9px;
+  }
+
+  .landing-header .brand h1 {
+    font-size: 0.98rem;
+  }
+
+  .landing-actions {
+    gap: 0.3rem;
+  }
+
+  .landing-actions .btn.primary {
+    padding: 0 0.8rem;
+    font-size: 0.81rem;
+  }
+
+  .landing-signin {
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 23rem) {
+  .landing-signin {
+    display: none;
+  }
+}
+
+/* Hero */
+
+.landing-hero {
+  display: grid;
+  gap: clamp(2.2rem, 6vw, 3.5rem);
+  max-width: var(--landing-max);
+  margin: 0 auto;
+  padding: clamp(2.4rem, 7vw, 5.5rem) 1.15rem clamp(2.6rem, 6vw, 4.5rem);
+}
+
+@media (min-width: 62rem) {
+  .landing-hero {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    align-items: center;
+    gap: clamp(2rem, 5vw, 4.5rem);
+    padding-inline: 1.7rem;
+  }
+}
+
+.hero-copy h1 {
+  margin: 0.45rem 0 1.15rem;
+  font-family: var(--font-display);
+  font-size: clamp(2.9rem, 6.4vw, 5.2rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+}
+
+.hero-copy h1 em {
+  color: var(--clay);
+  font-style: italic;
+}
+
+.hero-lede {
+  max-width: 34rem;
+  margin: 0 0 1.5rem;
+  color: var(--ink-muted);
+  font-size: clamp(1.02rem, 1.6vw, 1.18rem);
+  line-height: 1.62;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.2rem;
+}
+
+.hero-actions.center {
+  justify-content: center;
+}
+
+.btn-lg {
+  min-height: 52px;
+  padding: 0 1.5rem;
+  border-radius: 12px;
+  font-size: 0.98rem;
+}
+
+.text-link {
+  color: var(--ink);
+  font-size: 0.9rem;
+  text-decoration: none;
+  padding-bottom: 0.12rem;
+  border-bottom: 1px solid var(--line-strong);
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.text-link:hover {
+  color: var(--clay);
+  border-color: var(--clay);
+}
+
+.hero-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.15rem;
+  margin: 1.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+}
+
+.hero-notes li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.hero-notes li::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--clay);
+}
+
+/* The sample result is the only illustration on the page: it shows the shape
+   of the answer without pretending to be a real record. */
+
+.hero-visual {
+  position: relative;
+  max-width: 30rem;
+  margin-inline: auto;
+  width: 100%;
+}
+
+.hero-visual::before {
+  content: "";
+  position: absolute;
+  inset: 1.1rem -0.5rem -0.7rem 1.1rem;
+  border-radius: 26px;
+  background: var(--accent-soft);
+  transform: rotate(2.4deg);
+}
+
+.sample-card {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 1.35rem;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  box-shadow: var(--shadow-md);
+  transform: rotate(-1.2deg);
+}
+
+@media (max-width: 61.99rem) {
+  .sample-card {
+    transform: none;
+  }
+
+  .hero-visual::before {
+    transform: rotate(1.6deg);
+  }
+}
+
+.sample-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.1rem;
+}
+
+.sample-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  background: var(--clay-soft);
+  color: var(--clay);
+  font-size: 0.61rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.sample-source {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 0.7rem;
+}
+
+.sample-kicker {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.sample-product h2 {
+  margin: 0.22rem 0 0.1rem;
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.sample-sub {
+  margin: 0 0 1rem;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+}
+
+.sample-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.sample-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.58rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.84rem;
+}
+
+.sample-rows li > span:first-child {
+  color: var(--ink-muted);
+}
+
+.sample-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.sample-state::before {
+  content: "✓";
+  font-size: 0.78em;
+}
+
+.sample-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.sample-foot p {
+  margin: 0;
+  max-width: 15rem;
+  color: var(--ink-muted);
+  font-size: 0.74rem;
+  line-height: 1.5;
+}
+
+.sample-foot .sample-source {
+  margin-top: 0.15rem;
+  font-size: 0.68rem;
+}
+
+.sample-stamp {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 4.7rem;
+  height: 4.7rem;
+  border: 1.5px solid var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.3;
+  text-align: center;
+  text-transform: uppercase;
+  transform: rotate(-8deg);
+}
+
+.sample-card figcaption {
+  margin-top: 0.95rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: 0.7rem;
+  line-height: 1.55;
+}
+
+/* Shared section rhythm */
+
+.landing-section {
+  padding: clamp(2.8rem, 7vw, 5rem) 1.15rem;
+}
+
+.section-inner {
+  max-width: var(--landing-max);
+  margin: 0 auto;
+}
+
+.section-head {
+  max-width: 40rem;
+  margin-bottom: 2.1rem;
+}
+
+.section-head h2,
+.expect-copy h2,
+.landing-cta h2 {
+  margin: 0.35rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 3.8vw, 2.9rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+@media (min-width: 62rem) {
+  .landing-section,
+  .boundary,
+  .landing-cta {
+    padding-inline: 1.7rem;
+  }
+}
+
+/* How it works */
+
+.how {
+  background: var(--surface);
+  border-block: 1px solid var(--line);
+}
+
+.steps {
+  display: grid;
+  gap: 1.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 60rem) {
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .steps li {
+    padding: 0 1.9rem;
+    border-left: 1px solid var(--line);
+  }
+
+  .steps li:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .steps li:last-child {
+    padding-right: 0;
+  }
+}
+
+.step-index {
+  display: block;
+  margin-bottom: 0.55rem;
+  color: var(--clay);
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.steps h3 {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-display);
+  font-size: 1.28rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+.steps p {
+  max-width: 30rem;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  line-height: 1.62;
+}
+
+/* What to expect */
+
+.expect-grid {
+  display: grid;
+  gap: 2rem;
+}
+
+@media (min-width: 60rem) {
+  .expect-grid {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 4rem;
+    align-items: start;
+  }
+}
+
+.expect-copy p:not(.eyebrow) {
+  max-width: 33rem;
+  margin: 1rem 0 0;
+  color: var(--ink-muted);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.feature-list {
+  display: grid;
+  gap: 1.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 44rem) {
+  .feature-list {
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem 2rem;
+  }
+}
+
+.feature-list li {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.feature-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 0.65rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.feature-list h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.feature-list p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  line-height: 1.58;
+}
+
+/* The honest boundary. This is the most important band on the page. */
+
+.boundary {
+  padding: clamp(2.9rem, 7vw, 4.7rem) 1.15rem;
+  background: var(--accent-strong);
+  color: var(--accent-ink);
+}
+
+.boundary-inner {
+  max-width: 50rem;
+  text-align: center;
+}
+
+.boundary .eyebrow {
+  color: currentColor;
+  opacity: 0.72;
+}
+
+.boundary-statement {
+  margin: 0.4rem auto 1rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.95rem, 4.5vw, 3.2rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+}
+
+.boundary p:not(.eyebrow):not(.boundary-statement) {
+  max-width: 38rem;
+  margin: 0 auto;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  opacity: 0.82;
+}
+
+/* Closing invitation */
+
+.landing-cta {
+  padding: clamp(3rem, 8vw, 6rem) 1.15rem;
+  text-align: center;
+}
+
+.landing-cta .section-inner {
+  max-width: 44rem;
+}
+
+.landing-cta h2 {
+  font-size: clamp(2.15rem, 5vw, 3.5rem);
+  letter-spacing: -0.03em;
+}
+
+.landing-cta .section-inner > p:not(.eyebrow):not(.pidgin):not(.hint) {
+  max-width: 32rem;
+  margin: 0.9rem auto 0;
+  color: var(--ink-muted);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.pidgin {
+  margin: 1.5rem 0 1.7rem;
+  color: var(--clay);
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  font-style: italic;
+}
+
+.landing-cta .hint {
+  margin-top: 1.15rem;
+}
+
+.landing-cta .hint a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+
+/* Footer */
+
+.landing-footer {
+  padding: 2.1rem 1.15rem 2.6rem;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding-bottom: calc(2.6rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 62rem) {
+  .landing-footer {
+    padding-inline: 1.7rem;
+  }
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.6rem;
+}
+
+.footer-brand .brand {
+  margin-bottom: 0.55rem;
+}
+
+.footer-brand .brand-mark {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 9px;
+}
+
+.footer-brand h1 {
+  font-size: 1rem;
+}
+
+.footer-brand p {
+  max-width: 22rem;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.25rem;
+}
+
+.footer-nav a {
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.footer-nav a:hover {
+  color: var(--accent);
+}
+
+.footer-note {
+  max-width: 46rem;
+  margin: 1.6rem 0 0;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
