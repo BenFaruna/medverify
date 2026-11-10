@@ -277,7 +277,9 @@ function initSettings() {
       // The cookie is cleared by the response even if revocation failed, so
       // leaving for the sign-in page is still the right move.
     }
-    window.location.assign("/login");
+    // The chat and settings both need a session, so land somewhere useful
+    // rather than on a sign-in form the person just left.
+    window.location.assign("/");
   }
 
   for (const id of ["logout", "logout-secondary"]) {

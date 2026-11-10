@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="robots" content="noindex" />
-    <meta name="description" content="Create a MedVerify NG account and get an API key." />
+    <meta name="description" content="Create a MedVerify NG account to check packs and keep your checks together." />
     <title>Create account · MedVerify NG</title>
     <link rel="stylesheet" href="assets/styles.css" />
     <script type="module" src="assets/auth.js"></script>
@@ -24,7 +24,7 @@
           </span>
           <div class="brand-text">
             <h1>MedVerify NG</h1>
-            <p class="tagline">Account</p>
+            <p class="tagline">Create your account</p>
           </div>
         </a>
         <nav class="account-nav" aria-label="Account">
@@ -37,8 +37,8 @@
           <p class="eyebrow">Account</p>
           <h2 id="register-title">Create your account</h2>
           <p class="hint">
-            An API key is created with the account and shown to you once. Keep it
-            somewhere safe: it authenticates your scan requests.
+            Create an account to check packs and keep your checks together. Your
+            account also comes with an API key for developers; it is shown once.
           </p>
 
           <form id="register-form" data-account-form="register" novalidate>
@@ -89,7 +89,7 @@
 
             <p id="form-error" class="form-error" role="alert" hidden></p>
 
-            <button id="submit" class="btn primary" type="submit">Create account and API key</button>
+            <button id="submit" class="btn primary" type="submit">Create account</button>
           </form>
 
           <p class="hint">
@@ -121,14 +121,14 @@
           </ul>
 
           <p class="hint">
-            Send it as the <code>X-API-Key</code> header. You can rotate it at any
-            time from your settings.
+            For API clients, send it as the <code>X-API-Key</code> header. You can
+            rotate it at any time from your settings.
           </p>
 
           <div class="key-actions">
             <!-- The session from registration is live, so the chat works now. -->
-            <a class="btn primary" href="/chat">Start scanning</a>
-            <a class="btn ghost" href="/settings">API key settings</a>
+            <a class="btn primary" href="/chat">Check a pack</a>
+            <a class="btn ghost" href="/settings">Account settings</a>
           </div>
         </section>
       </main>
