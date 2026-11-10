@@ -36,6 +36,10 @@ func TestWebClientServesTheLandingPageAtRoot(t *testing.T) {
 	assert.Contains(t, body, "not medical advice")
 	assert.Contains(t, body, `href="assets/styles.css"`)
 	assert.Contains(t, body, `href="/chat"`)
+	// A signed-in visitor must not be told to sign in again. The small script
+	// swaps the links only after the API confirms the session.
+	assert.Contains(t, body, `src="assets/landing.js"`)
+	assert.Contains(t, body, `data-signed-in-label="Open chats"`)
 	// The landing page must not load the chat bundle.
 	assert.NotContains(t, body, `src="assets/app.js"`)
 }
@@ -64,7 +68,7 @@ func TestWebClientServesTheChatAtChat(t *testing.T) {
 func TestWebClientServesAssets(t *testing.T) {
 	t.Parallel()
 
-	for _, path := range []string{"/assets/app.js", "/assets/auth.js", "/assets/styles.css"} {
+	for _, path := range []string{"/assets/app.js", "/assets/auth.js", "/assets/landing.js", "/assets/styles.css"} {
 		recorder := httptest.NewRecorder()
 		newWebHandler(t).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
 

@@ -21,6 +21,7 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121a16" />
     <title>MedVerify NG — Know what's in your hands</title>
     <link rel="stylesheet" href="assets/styles.css" />
+    <script type="module" src="assets/landing.js"></script>
   </head>
   <body class="landing-page" data-page="landing">
     <a class="skip-link" href="#main">Skip to the page</a>
@@ -46,7 +47,12 @@
         </nav>
 
         <div class="landing-actions">
-          <a class="landing-signin" href="/login">Sign in</a>
+          <a
+            class="landing-signin"
+            href="/login"
+            data-signed-in-href="/chat"
+            data-signed-in-label="Open chats"
+          >Sign in</a>
           <a class="btn primary" href="/chat">Check a pack</a>
         </div>
       </div>
@@ -232,10 +238,15 @@
 
           <div class="hero-actions center">
             <a class="btn primary btn-lg" href="/chat">Check a pack</a>
-            <a class="btn ghost" href="/register">Create an account</a>
+            <a
+              class="btn ghost"
+              href="/register"
+              data-signed-in-href="/settings"
+              data-signed-in-label="Account"
+            >Create an account</a>
           </div>
 
-          <p class="hint">
+          <p class="hint" data-signed-out-only>
             Already have an account? <a href="/login">Sign in</a>.
           </p>
         </div>
@@ -262,8 +273,16 @@
         <nav class="footer-nav" aria-label="Footer">
           <a href="#how">How it works</a>
           <a href="/chat">Check a pack</a>
-          <a href="/login">Sign in</a>
-          <a href="/register">Create account</a>
+          <a
+            href="/login"
+            data-signed-in-href="/chat"
+            data-signed-in-label="Open chats"
+          >Sign in</a>
+          <a
+            href="/register"
+            data-signed-in-href="/settings"
+            data-signed-in-label="Account"
+          >Create account</a>
         </nav>
       </div>
 
