@@ -13,7 +13,8 @@ import (
 // document rather than a client-side route: a failed sign-in still has to work
 // with JavaScript half-loaded, and the app page stays exactly as it was.
 var webPages = map[string]string{
-	"/":         "index.html",
+	"/":         "landing.html",
+	"/chat":     "chat.html",
 	"/login":    "login.html",
 	"/register": "register.html",
 	"/settings": "settings.html",

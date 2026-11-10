@@ -81,7 +81,7 @@ function showError(node, message) {
 // sign-in page into an open redirect that lends our domain to someone else.
 function nextAfterSignIn() {
   const raw = new URLSearchParams(window.location.search).get("next");
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/settings";
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/chat";
   return raw;
 }
 

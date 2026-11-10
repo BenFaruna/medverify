@@ -1,5 +1,5 @@
 // User-facing copy for the web client. This is the only place page text lives;
-// index.html and app.js read keys from here.
+// chat.html and app.js read keys from here.
 //
 // Pidgin was approved by the project owner on 2026-11-05. Keep `pcm` in
 // REVIEWED_LANGUAGES and ASSISTANT_LANGUAGES=en,pcm on the server so the page

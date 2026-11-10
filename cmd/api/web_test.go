@@ -18,7 +18,9 @@ func newWebHandler(t *testing.T) http.Handler {
 	return handler
 }
 
-func TestWebClientServesTheAppAtRoot(t *testing.T) {
+// The public landing page owns "/". The chat is an app on its own route so a
+// first-time visitor is not dropped into a sign-in wall.
+func TestWebClientServesTheLandingPageAtRoot(t *testing.T) {
 	t.Parallel()
 
 	recorder := httptest.NewRecorder()
@@ -32,6 +34,24 @@ func TestWebClientServesTheAppAtRoot(t *testing.T) {
 	assert.Contains(t, body, "MedVerify NG")
 	// The disclaimer is part of the served page, not added by a script.
 	assert.Contains(t, body, "not medical advice")
+	assert.Contains(t, body, `href="assets/styles.css"`)
+	assert.Contains(t, body, `href="/chat"`)
+	// The landing page must not load the chat bundle.
+	assert.NotContains(t, body, `src="assets/app.js"`)
+}
+
+func TestWebClientServesTheChatAtChat(t *testing.T) {
+	t.Parallel()
+
+	recorder := httptest.NewRecorder()
+	newWebHandler(t).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/chat", nil))
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	assert.Contains(t, recorder.Header().Get("Content-Type"), "text/html")
+	assert.Equal(t, "no-store", recorder.Header().Get("Cache-Control"))
+
+	body := recorder.Body.String()
+	assert.Contains(t, body, "MedVerify NG")
 	assert.Contains(t, body, `href="assets/styles.css"`)
 	assert.Contains(t, body, `src="assets/app.js"`)
 	// The side panel is server-rendered markup, so a missing element fails here
