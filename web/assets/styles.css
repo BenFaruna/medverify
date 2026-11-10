@@ -260,6 +260,15 @@ body {
     border-inline: 1px solid var(--line);
     box-shadow: var(--shadow-md);
   }
+
+  /* The chat is a workspace rather than a reading column. Once the phone
+     layout ends it uses the whole screen; account pages keep their narrower
+     centred card. */
+  .app:not(.account) {
+    max-width: none;
+    border-inline: 0;
+    box-shadow: none;
+  }
 }
 
 .site-header {
@@ -759,10 +768,6 @@ select {
 
 /* The side panel is a persistent column once there is room for it. */
 @media (min-width: 64rem) {
-  .app:not(.account):not(.landing) {
-    max-width: 76rem;
-  }
-
   .conversations-panel {
     position: static;
     flex: none;
