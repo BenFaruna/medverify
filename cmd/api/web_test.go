@@ -36,6 +36,10 @@ func TestWebClientServesTheLandingPageAtRoot(t *testing.T) {
 	assert.Contains(t, body, "not medical advice")
 	assert.Contains(t, body, `href="assets/styles.css"`)
 	assert.Contains(t, body, `href="/chat"`)
+	// The theme script must be in the server-rendered head so it can set the
+	// palette before the page paints.
+	assert.Contains(t, body, `src="assets/theme.js"`)
+	assert.Contains(t, body, `data-theme-toggle`)
 	// A signed-in visitor must not be told to sign in again. The small script
 	// swaps the links only after the API confirms the session.
 	assert.Contains(t, body, `src="assets/landing.js"`)
@@ -58,6 +62,8 @@ func TestWebClientServesTheChatAtChat(t *testing.T) {
 	assert.Contains(t, body, "MedVerify NG")
 	assert.Contains(t, body, `href="assets/styles.css"`)
 	assert.Contains(t, body, `src="assets/app.js"`)
+	assert.Contains(t, body, `src="assets/theme.js"`)
+	assert.Contains(t, body, `data-theme-toggle`)
 	// The side panel is server-rendered markup, so a missing element fails here
 	// instead of leaving a signed-in page without conversation controls.
 	assert.Contains(t, body, `id="conversations-panel"`)
@@ -68,7 +74,7 @@ func TestWebClientServesTheChatAtChat(t *testing.T) {
 func TestWebClientServesAssets(t *testing.T) {
 	t.Parallel()
 
-	for _, path := range []string{"/assets/app.js", "/assets/auth.js", "/assets/landing.js", "/assets/styles.css"} {
+	for _, path := range []string{"/assets/app.js", "/assets/auth.js", "/assets/landing.js", "/assets/theme.js", "/assets/styles.css"} {
 		recorder := httptest.NewRecorder()
 		newWebHandler(t).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
 
@@ -99,6 +105,8 @@ func TestWebClientServesAccountPages(t *testing.T) {
 		body := recorder.Body.String()
 		assert.Contains(t, body, marker, path)
 		assert.Contains(t, body, `src="assets/auth.js"`, path)
+		assert.Contains(t, body, `src="assets/theme.js"`, path)
+		assert.Contains(t, body, `data-theme-toggle`, path)
 		assert.Contains(t, body, `href="assets/styles.css"`, path)
 	}
 }

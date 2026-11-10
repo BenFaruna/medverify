@@ -39,6 +39,14 @@
   --tone-warn: #9a6a12;
   --tone-neutral: #5c6a70;
 
+  --tone-ok-soft: rgba(31, 92, 70, 0.08);
+  --tone-bad-soft: rgba(166, 64, 44, 0.08);
+  --tone-warn-soft: rgba(154, 106, 18, 0.1);
+  --tone-neutral-soft: rgba(92, 106, 112, 0.09);
+
+  --landing-wash-clay: rgba(181, 84, 47, 0.1);
+  --landing-wash-accent: rgba(31, 92, 70, 0.1);
+
   --radius: 18px;
   --radius-sm: 12px;
   --shadow-sm: 0 1px 2px rgba(27, 42, 36, 0.05);
@@ -51,8 +59,63 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+/* A stored choice wins over the operating system. :root[data-theme="light"]
+   needs no palette of its own: it only stops the dark fallback below, and the
+   light values in :root stay in place. Keep the dark palette in sync with the
+   prefers-color-scheme block further down. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --page: #0c1310;
+  --bg: #121a16;
+  --surface: #19231e;
+  --surface-2: #232f28;
+
+  --ink: #f2eee2;
+  --ink-muted: #a9b3aa;
+  --line: #2b3a31;
+  --line-strong: #405146;
+
+  --accent: #82cda8;
+  --accent-strong: #a8e3c2;
+  --accent-soft: #1d3329;
+  --accent-ink: #0a1e15;
+
+  --clay: #e3926e;
+  --clay-soft: #33221a;
+  --gold: #e6b45c;
+  --gold-soft: #2c2417;
+
+  --warn-bg: #2b2316;
+  --warn-line: #dca459;
+  --flag-bg: #321d19;
+  --flag-line: #e89283;
+
+  --tone-ok: #82cda8;
+  --tone-bad: #e89283;
+  --tone-warn: #e6b45c;
+  --tone-neutral: #a4afb5;
+  --tone-ok-soft: rgba(130, 205, 168, 0.1);
+  --tone-bad-soft: rgba(232, 146, 131, 0.1);
+  --tone-warn-soft: rgba(230, 180, 92, 0.12);
+  --tone-neutral-soft: rgba(164, 175, 181, 0.1);
+
+  --landing-wash-clay: rgba(227, 146, 110, 0.07);
+  --landing-wash-accent: rgba(130, 205, 168, 0.07);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 24px 60px -32px #000000;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  /* The no-JS fallback. An explicit light choice opts out of this block. */
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
     --page: #0c1310;
     --bg: #121a16;
     --surface: #19231e;
@@ -82,6 +145,13 @@
     --tone-bad: #e89283;
     --tone-warn: #e6b45c;
     --tone-neutral: #a4afb5;
+    --tone-ok-soft: rgba(130, 205, 168, 0.1);
+    --tone-bad-soft: rgba(232, 146, 131, 0.1);
+    --tone-warn-soft: rgba(230, 180, 92, 0.12);
+    --tone-neutral-soft: rgba(164, 175, 181, 0.1);
+
+    --landing-wash-clay: rgba(227, 146, 110, 0.07);
+    --landing-wash-accent: rgba(130, 205, 168, 0.07);
 
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
     --shadow-md: 0 24px 60px -32px #000000;
@@ -979,40 +1049,22 @@ select {
 
 .verdict[data-tone="ok"] {
   --tone: var(--tone-ok);
-  --tone-soft: rgba(31, 92, 70, 0.08);
+  --tone-soft: var(--tone-ok-soft);
 }
 
 .verdict[data-tone="bad"] {
   --tone: var(--tone-bad);
-  --tone-soft: rgba(166, 64, 44, 0.08);
+  --tone-soft: var(--tone-bad-soft);
 }
 
 .verdict[data-tone="warn"] {
   --tone: var(--tone-warn);
-  --tone-soft: rgba(154, 106, 18, 0.1);
+  --tone-soft: var(--tone-warn-soft);
 }
 
 .verdict[data-tone="neutral"] {
   --tone: var(--tone-neutral);
-  --tone-soft: rgba(92, 106, 112, 0.09);
-}
-
-@media (prefers-color-scheme: dark) {
-  .verdict[data-tone="ok"] {
-    --tone-soft: rgba(130, 205, 168, 0.1);
-  }
-
-  .verdict[data-tone="bad"] {
-    --tone-soft: rgba(232, 146, 131, 0.1);
-  }
-
-  .verdict[data-tone="warn"] {
-    --tone-soft: rgba(230, 180, 92, 0.12);
-  }
-
-  .verdict[data-tone="neutral"] {
-    --tone-soft: rgba(164, 175, 181, 0.1);
-  }
+  --tone-soft: var(--tone-neutral-soft);
 }
 
 .verdict-head {
@@ -1474,6 +1526,54 @@ a:focus-visible,
   background: var(--accent-soft);
 }
 
+/* The sun/moon control is hidden in the markup until theme.js has wired it. */
+.theme-toggle {
+  width: 40px;
+  min-width: 40px;
+  padding: 0;
+}
+
+.theme-toggle .theme-icon {
+  display: block;
+  flex: none;
+}
+
+.theme-toggle .theme-icon-sun {
+  display: none;
+}
+
+/* Dark mode shows the sun: the control offers the mode you are not in. */
+:root[data-theme="dark"] .theme-toggle .theme-icon-sun {
+  display: block;
+}
+
+:root[data-theme="dark"] .theme-toggle .theme-icon-moon {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-toggle .theme-icon-sun {
+    display: block;
+  }
+
+  :root:not([data-theme="light"]) .theme-toggle .theme-icon-moon {
+    display: none;
+  }
+}
+
+.theme-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.9rem 0 0;
+}
+
+.theme-field .field-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .account-main {
   display: flex;
   flex-direction: column;
@@ -1826,18 +1926,9 @@ code {
 .landing-page {
   --landing-max: 74rem;
   background:
-    radial-gradient(1200px 620px at 10% -12%, rgba(181, 84, 47, 0.1), transparent 62%),
-    radial-gradient(950px 540px at 96% 0%, rgba(31, 92, 70, 0.1), transparent 62%),
+    radial-gradient(1200px 620px at 10% -12%, var(--landing-wash-clay), transparent 62%),
+    radial-gradient(950px 540px at 96% 0%, var(--landing-wash-accent), transparent 62%),
     var(--page);
-}
-
-@media (prefers-color-scheme: dark) {
-  .landing-page {
-    background:
-      radial-gradient(1200px 620px at 10% -12%, rgba(227, 146, 110, 0.07), transparent 62%),
-      radial-gradient(950px 540px at 96% 0%, rgba(130, 205, 168, 0.07), transparent 62%),
-      var(--page);
-  }
 }
 
 .landing-header {
@@ -1953,6 +2044,19 @@ code {
 }
 
 @media (max-width: 23rem) {
+  .landing-header-inner {
+    gap: 0.35rem;
+    padding-inline: 0.6rem;
+  }
+
+  .landing-actions {
+    gap: 0.25rem;
+  }
+
+  .landing-actions .btn.primary {
+    padding: 0 0.65rem;
+  }
+
   .landing-signin {
     display: none;
   }
