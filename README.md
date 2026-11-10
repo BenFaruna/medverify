@@ -66,10 +66,11 @@ curl localhost:8080/healthz
 curl localhost:8080/readyz
 ```
 
-Then open <http://localhost:8080> in a browser. The API serves the web client
-from `web/` at the root; the page shrinks each photo in the browser, uploads
+Then open <http://localhost:8080> for the landing page, and
+<http://localhost:8080/chat> for the check itself. The API serves the static
+client from `web/`; the chat page shrinks each photo in the browser, uploads
 one batch, and renders the verdict with reasons, flags, sources, and follow-up
-questions. Set `WEB_DIR=` to disable serving the page when it is hosted
+questions. Set `WEB_DIR=` to disable serving the pages when they are hosted
 elsewhere.
 
 `/healthz` proves the process is alive. `/readyz` proves it can reach Postgres
@@ -132,8 +133,9 @@ rejected server-side. Sign-in is rate limited per address. `AUTH_SESSION_TTL`
 (default `720h`) bounds how long a session lasts. Passwords are stored as
 PBKDF2-HMAC-SHA256 derives with 600,000 iterations and a per-account salt.
 
-The chat page at <http://localhost:8080/> holds no key at all. It calls `/v1`
-with that cookie, and the API accepts either credential on every `/v1` route:
+The chat page at <http://localhost:8080/chat> holds no key at all. It calls
+`/v1` with that cookie, and the API accepts either credential on every `/v1`
+route:
 `X-API-Key` first when present, then the session. A browser session acts with
 the plan on its client row, so the page and the account's key share one rate
 limit and one set of daily counters. A signed-out browser is sent to `/login`
