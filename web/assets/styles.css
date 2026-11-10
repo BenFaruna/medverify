@@ -250,7 +250,8 @@ body {
   overflow: hidden;
 }
 
-.brand h1 {
+.brand h1,
+.brand-name {
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -649,7 +650,8 @@ select {
     display: none;
   }
 
-  .brand h1 {
+  .brand h1,
+  .brand-name {
     white-space: nowrap;
   }
 
@@ -665,7 +667,8 @@ select {
     justify-content: center;
   }
 
-  .brand h1 {
+  .brand h1,
+  .brand-name {
     font-size: 1.04rem;
   }
 
@@ -1931,7 +1934,7 @@ code {
     border-radius: 9px;
   }
 
-  .landing-header .brand h1 {
+  .landing-header .brand-name {
     font-size: 0.98rem;
   }
 
@@ -2503,7 +2506,7 @@ code {
   border-radius: 9px;
 }
 
-.footer-brand h1 {
+.footer-brand .brand-name {
   font-size: 1rem;
 }
 
