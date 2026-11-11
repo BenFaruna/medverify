@@ -387,7 +387,11 @@ function showError(pending, message) {
 function renderVerdict(view, container) {
   const verdict = view.verdict;
   if (!verdict) {
-    container.append(text("p", "hint", t("noVerdict")));
+    // A failed scan is terminal, not still pending. Saying "no verdict yet"
+    // made a provider failure look like the check was still running.
+    container.append(
+      text("p", "hint", t(view.status === "failed" ? "scanFailed" : "noVerdict")),
+    );
     return;
   }
 

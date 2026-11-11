@@ -92,6 +92,7 @@ export const COPY = {
     checkingRecords: "Checking the records…",
 
     noVerdict: "This pack has no verdict yet.",
+    scanFailed: "We could not finish checking this pack. Please try again later.",
     verdictNeedsLook: "This pack needs a closer look.",
     resultKicker: "Result",
     confidence: "Confidence: {value}",
@@ -229,6 +230,7 @@ export const COPY = {
     checkingRecords: "We dey check the records…",
 
     noVerdict: "This pack no get verdict yet.",
+    scanFailed: "We no fit finish checking this pack. Abeg try again small time.",
     verdictNeedsLook: "This pack need closer look.",
     resultKicker: "Result",
     confidence: "Confidence: {value}",
