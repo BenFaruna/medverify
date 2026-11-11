@@ -219,6 +219,12 @@ func (o *OpenAI) Extract(ctx context.Context, request Request) (Result, error) {
 	}
 	if response.StatusCode != http.StatusOK {
 		// Never include the body: it can echo request content.
+		if response.StatusCode == http.StatusPaymentRequired {
+			// The provider account has no usage allowance or credits. This is a
+			// permanent failure for this scan, not a transient provider outage, so
+			// say what an operator has to fix.
+			return Result{}, fmt.Errorf("vision: provider reports no credits or usage allowance (status 402)")
+		}
 		if response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= 500 {
 			return Result{}, transientf("vision: openai returned status %d", response.StatusCode)
 		}

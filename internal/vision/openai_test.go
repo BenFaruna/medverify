@@ -135,6 +135,7 @@ func TestOpenAIExtractClassifiesHTTPFailures(t *testing.T) {
 		"server error": {status: http.StatusBadGateway, transient: true},
 		"unauthorized": {status: http.StatusUnauthorized, transient: false},
 		"bad request":  {status: http.StatusBadRequest, transient: false},
+		"no credits":   {status: http.StatusPaymentRequired, transient: false},
 	}
 
 	for name, tc := range cases {
@@ -151,6 +152,18 @@ func TestOpenAIExtractClassifiesHTTPFailures(t *testing.T) {
 				"provider bodies can echo private text and must not be surfaced")
 		})
 	}
+}
+
+func TestOpenAIPaymentRequiredSaysWhatToFix(t *testing.T) {
+	provider := newOpenAITestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusPaymentRequired)
+		_, _ = w.Write([]byte(`{"error":{"message":"Add usage credits or subscribe"}}`))
+	}))
+
+	_, err := provider.Extract(context.Background(), Request{Images: []Image{{Data: []byte("x")}}})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "no credits or usage allowance")
+	assert.False(t, IsTransient(err), "adding credits is an operator fix, not an automatic retry")
 }
 
 func TestNewOpenAIRequiresKeyAndModel(t *testing.T) {
